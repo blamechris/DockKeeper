@@ -6,12 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## [Unreleased]
 
+### Changed
+
+- The bottom-Dock guard stops re-arming its event tap after 5 system timeouts in 60 s, instead of stalling the pointer indefinitely, and says so in Preferences and `--diagnostics` (#61).
+- The `Live state:` row of `--diagnostics` now includes the running tap's clamp and re-arm counts (#61).
+- Preferences no longer says the guard is "Active — holding" unless the tap is armed and enabled; a failed, system-disabled or self-stopped tap is described instead (#105).
+- Preferences captions wrap instead of truncating, and the Advanced pane scrolls (#76).
+
 ### Removed
 
 - The `(another user)` marker in `--diagnostics`' `Other instances:` row. It could not appear in its stated scenario, because the instance list is scoped to the current login session (#101).
 
 ### Fixed
 
+- The bottom-Dock guard's armed log line is now written whenever the guarded zones change, not only when the tap first arms, and stays silent for identical zones (#87).
 - `dockkeeper lock` and `dockkeeper unlock` now refuse extra arguments instead of silently ignoring them, so `dockkeeper unlock --dry-run` no longer disables DockKeeper (#97).
 - Turning diagnostics on no longer deletes unrelated old files in `~/Library/Logs/DockKeeper`; only `dockkeeper.log` and its rotated copy are pruned (#95).
 - `--diagnostics` now says the bottom-Dock guard is "not released by pausing" instead of pointing at a line "below" it (#88).

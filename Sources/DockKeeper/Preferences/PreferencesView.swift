@@ -14,7 +14,7 @@ struct PreferencesView: View {
             AdvancedTab()
                 .tabItem { Label("Advanced", systemImage: "wrench.and.screwdriver") }
         }
-        .frame(width: 420, height: 380)
+        .frame(width: 460, height: 460)
     }
 }
 
@@ -22,11 +22,13 @@ private struct AdvancedTab: View {
     @EnvironmentObject private var state: AppState
 
     var body: some View {
-        Form {
+        ScrollView {
+          VStack(alignment: .leading, spacing: 8) {
             Toggle("Verbose logging", isOn: $state.verboseLogging)
             Text("Extra detail in the system log (Console.app, subsystem com.dockkeeper.app).")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
 
             Divider()
 
@@ -34,6 +36,7 @@ private struct AdvancedTab: View {
             Text("Off by default. Keeps a small local log of state changes and corrections (~1 MB, 7 days) you can attach to a bug report. Nothing ever leaves this Mac.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             Button("Reveal Diagnostics File") { state.revealDiagnosticsFile() }
                 .disabled(!state.diagnosticsFileEnabled)
 
@@ -43,11 +46,13 @@ private struct AdvancedTab: View {
             Text("Off by default. Pinning the Dock to your preferred display can shift some windows to the other screen; turn this on to move them back afterward. It is one of two optional features that ask for macOS Accessibility permission, and it uses it solely to reposition your windows.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             if state.preserveWindowLayout && !state.accessibilityGranted {
                 HStack(spacing: 8) {
                     Text("Waiting for permission — windows won't move until Accessibility is granted.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     Button("Open Accessibility Settings") { state.openAccessibilitySettings() }
                         .font(.caption)
                 }
@@ -59,6 +64,7 @@ private struct AdvancedTab: View {
             Text("Off by default. When on, press ⌃⌥⌘D anywhere to pause or resume DockKeeper. Uses a system hot-key registration — no extra permission.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
 
             Divider()
 
@@ -67,6 +73,7 @@ private struct AdvancedTab: View {
             Text("Off by default. While a screen recording or share is running, DockKeeper turns on Dock auto-hide so the Dock stays out of the capture, then restores it when the share ends. If you already use Dock auto-hide, it's left untouched.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             if !state.screenCaptureAvailable {
                 Text("Unavailable on this version of macOS — the screen-capture signal DockKeeper relies on isn't present, so this stays off.")
                     .font(.caption)
@@ -74,7 +81,7 @@ private struct AdvancedTab: View {
             }
             Divider()
 
-            Toggle("Keep a bottom Dock on my preferred display", isOn: $state.lockBottomDockToDisplay)
+            Toggle(BottomDockGuard.toggleLabel, isOn: $state.lockBottomDockToDisplay)
             // "so the Dock is never called away" overstated what is actually
             // established: ADR-015 confirms the clamp holds the pointer (with a
             // control), and since 2026-09-02 that a real hand cannot complete the
@@ -92,11 +99,13 @@ private struct AdvancedTab: View {
             Text(BottomDockGuard.toggleDescription)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             Text(state.bottomDockGuardCaption)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             if state.lockBottomDockToDisplay && !state.accessibilityGranted {
-                Button("Open Accessibility Settings") { state.openAccessibilitySettings() }
+                Button(BottomDockGuard.accessibilityButtonLabel) { state.openAccessibilitySettings() }
                     .font(.caption)
             }
 
@@ -114,8 +123,11 @@ private struct AdvancedTab: View {
                  + "unexpectedly and your Dock is still hiding itself.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+          }
+          .padding()
+          .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding()
         .onAppear { state.refreshAccessibilityStatus() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             state.refreshAccessibilityStatus()
@@ -132,6 +144,7 @@ private struct GeneralTab: View {
             Text("When enabled, DockKeeper keeps the Dock locked to your chosen edge.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
 
             Divider()
 
@@ -141,6 +154,7 @@ private struct GeneralTab: View {
                     Text(message)
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     Button("Open Login Items…") { state.openLoginItemsSettings() }
                         .font(.caption)
                 }
@@ -165,6 +179,7 @@ private struct DockTab: View {
             Text("DockKeeper automatically restores the Dock after sleep, wake, and display changes while enabled.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding()
     }

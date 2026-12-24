@@ -94,6 +94,11 @@ public struct LiveGuardRecord: Codable, Equatable, Sendable {
     /// turns that from a rule someone must remember into one the compiler keeps.
     public let tap: TapRecord?
 
+    /// Set when the guard switched itself off after repeated tap timeouts (#61).
+    /// Additive and optional, so no schema bump: an older reader ignores it, and
+    /// an older record decodes it as `nil`.
+    public let tapStop: TapStopRecord?
+
     /// Dates are stored truncated to whole seconds.
     ///
     /// The wire format is ISO8601 without fractional seconds — chosen because
@@ -114,8 +119,10 @@ public struct LiveGuardRecord: Codable, Equatable, Sendable {
         held: HeldSettings,
         accessibilityTrusted: Bool,
         decision: DecisionRecord,
-        tap: TapRecord?
+        tap: TapRecord?,
+        tapStop: TapStopRecord? = nil
     ) {
+        self.tapStop = tapStop
         self.schema = schema
         self.writer = writer
         self.appVersion = appVersion
@@ -149,6 +156,8 @@ public struct LiveGuardRecord: Codable, Equatable, Sendable {
     public var selfContradictions: [String] {
         var out: [String] = []
         switch (decision.kind, tap) {
+        case (.guarding, nil) where tapStop != nil:
+            out.append("the guard stopped itself after repeated tap timeouts, so nothing is being filtered")
         case (.guarding, nil):
             out.append("the decision says guarding but no tap is armed")
         case (.idle, .some):
@@ -188,7 +197,8 @@ public struct LiveGuardRecord: Codable, Equatable, Sendable {
             held: held,
             accessibilityTrusted: accessibilityTrusted,
             decision: decision,
-            tap: tap
+            tap: tap,
+            tapStop: tapStop
         )
     }
 
@@ -211,6 +221,7 @@ public struct LiveGuardRecord: Codable, Equatable, Sendable {
             && tap?.armedAt == other.tap?.armedAt
             && tap?.installedZoneCount == other.tap?.installedZoneCount
             && tap?.systemEnabled == other.tap?.systemEnabled
+            && tapStop?.stoppedAt == other.tapStop?.stoppedAt
     }
 
     // MARK: - Nested wire types
@@ -352,6 +363,21 @@ public struct LiveGuardRecord: Codable, Equatable, Sendable {
                 displayID: displayID,
                 frame: CGRect(x: x, y: y, width: width, height: height)
             )
+        }
+    }
+
+    /// The guard stopped itself after `BottomDockGuard.TimeoutWindow.limit`
+    /// timeouts in `TimeoutWindow.window` seconds (#61). Carries the totals the
+    /// released tap would otherwise make unreachable, with the moment they end.
+    public struct TapStopRecord: Codable, Equatable, Sendable {
+        public let stoppedAt: Date
+        public let clampCount: Int
+        public let reenableCount: Int
+
+        public init(stoppedAt: Date, clampCount: Int, reenableCount: Int) {
+            self.stoppedAt = Date(timeIntervalSince1970: stoppedAt.timeIntervalSince1970.rounded(.down))
+            self.clampCount = clampCount
+            self.reenableCount = reenableCount
         }
     }
 

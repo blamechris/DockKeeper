@@ -94,8 +94,16 @@ public enum LiveGuardReport {
                 + derivedDivergences(record, derived)
                 + record.selfContradictions
             let age = age(from: record.observedAt, to: now)
+            // The running tap's counters, which no re-derived row can know (#61).
+            // Absent when nothing is armed: they are unreachable then by design.
+            var counts = ""
+            if let tap = record.tap {
+                counts = "; \(tap.clampCount) clamp(s), \(tap.reenableCount) re-arm(s)"
+            } else if let stop = record.tapStop {
+                counts = "; stopped after timeouts, \(stop.clampCount) clamp(s), \(stop.reenableCount) re-arm(s)"
+            }
             guard !diffs.isEmpty else {
-                return "live — pid \(record.writer.pid) agrees with every row above (read \(age))"
+                return "live — pid \(record.writer.pid) agrees with every row above (read \(age))\(counts)"
             }
             // The rows above this one were re-derived from disk and from *this*
             // process's view of the Accessibility grant. Saying so here is the
@@ -103,6 +111,7 @@ public enum LiveGuardReport {
             // explains why.
             return "**DIVERGES** — pid \(record.writer.pid): \(diffs.joined(separator: "; "))"
                 + "; the rows above are re-derived and the running app's values are what act (read \(age))"
+                + counts
         case .noRecord:
             return "none published — no instance is running, or it predates this feature"
         case .unreadable(let reason):
@@ -195,7 +204,7 @@ public enum LiveGuardReport {
         ))
         lines.append(row("Held:", heldText(record.held)))
         lines.append(row("Guard:", guardText(record.decision)))
-        lines.append(row("Tap:", tapText(record.tap, now: now)))
+        lines.append(row("Tap:", tapText(record.tap, stop: record.tapStop, now: now)))
         lines.append(contentsOf: divergenceRows(record.held, onDisk))
         for contradiction in record.selfContradictions {
             // Louder than a divergence, because it needs no second opinion: the
@@ -237,7 +246,13 @@ public enum LiveGuardReport {
         return BottomDockGuard.diagnosticsLine(for: live, paused: false)
     }
 
-    private static func tapText(_ tap: LiveGuardRecord.TapRecord?, now: Date) -> String {
+    private static func tapText(
+        _ tap: LiveGuardRecord.TapRecord?, stop: LiveGuardRecord.TapStopRecord?, now: Date
+    ) -> String {
+        if tap == nil, let stop {
+            return "STOPPED \(age(from: stop.stoppedAt, to: now)) after repeated macOS timeouts"
+                + " — not re-arming; \(stop.clampCount) clamp(s), \(stop.reenableCount) re-enable(s) before it stopped"
+        }
         guard let tap else {
             // Counters are unreachable in this branch by construction — see
             // `LiveGuardRecord.tap`. They reset only when a tap arms and never

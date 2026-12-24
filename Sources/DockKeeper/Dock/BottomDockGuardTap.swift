@@ -47,6 +47,31 @@ final class BottomDockGuardTap {
 
     var isActive: Bool { tap != nil }
 
+    /// Set once the guard has stopped itself after repeated timeouts (#61).
+    /// Latched until the decision goes idle, so the poll tick does not re-arm it.
+    private var stoppedAfterTimeouts = false
+
+    /// Set when the last arming attempt failed (no grant, or tap creation
+    /// refused); cleared by a successful arm or a release.
+    private var couldNotArm = false
+
+    private var timeouts = BottomDockGuard.TimeoutWindow()
+
+    /// What the user-facing surfaces should say the tap is doing (#105). Read
+    /// from the tap and from macOS rather than from the decision.
+    var state: BottomDockGuard.TapState {
+        if stoppedAfterTimeouts { return .stoppedAfterTimeouts }
+        if let tap { return .armed(filtering: CGEvent.tapIsEnabled(tap: tap)) }
+        return couldNotArm ? .couldNotArm : .released
+    }
+
+    /// Totals and moment of the self-stop, `nil` unless stopped (#61).
+    private(set) var stopRecord: LiveGuardRecord.TapStopRecord?
+
+    /// Called (asynchronously, off the event callback) after the guard stops
+    /// itself, so the owner can republish state.
+    var onStoppedAfterTimeouts: (() -> Void)?
+
     /// What the tap actually holds, for the live-state record (DK-FR-015).
     ///
     /// `nil` when nothing is armed, which is what makes the counters
@@ -76,10 +101,22 @@ final class BottomDockGuardTap {
     func apply(_ decision: BottomDockGuard.Decision) {
         switch decision {
         case .idle:
+            stoppedAfterTimeouts = false
+            stopRecord = nil
+            couldNotArm = false
             stop()
         case .guarding(let newZones, _, _):
-            zones = newZones
-            if tap == nil { start() }
+            if stoppedAfterTimeouts { return }
+            if tap == nil {
+                zones = newZones
+                start()
+            } else {
+                // Log on every zone change, not only on the arm transition, so the
+                // most recent armed line is always the zones currently held (#87).
+                let line = BottomDockGuard.rearmedLogLine(held: zones, incoming: newZones)
+                zones = newZones
+                if let line { Log.app.notice("\(line, privacy: .public)") }
+            }
         }
     }
 
@@ -90,7 +127,8 @@ final class BottomDockGuardTap {
         // can be revoked between the snapshot and this call, and
         // CGEventTapCreate would then hand back a port that never fires.
         guard AXIsProcessTrusted() else {
-            Log.app.notice("Bottom-Dock guard: not starting, Accessibility not granted")
+            couldNotArm = true
+            Log.app.notice("\(BottomDockGuard.Lifecycle.notStartingNoAccessibility, privacy: .public)")
             return
         }
 
@@ -115,7 +153,8 @@ final class BottomDockGuardTap {
             },
             userInfo: context
         ) else {
-            Log.app.error("Bottom-Dock guard: CGEventTapCreate returned nil; guard inactive")
+            couldNotArm = true
+            Log.app.error("\(BottomDockGuard.Lifecycle.createFailed, privacy: .public)")
             return
         }
 
@@ -132,6 +171,8 @@ final class BottomDockGuardTap {
 
         tap = created
         source = runLoopSource
+        couldNotArm = false
+        timeouts.reset()
         clampCount = 0
         reenableCount = 0
         // Stamped in the same breath as the counters it bounds, so the window
@@ -162,7 +203,7 @@ final class BottomDockGuardTap {
         // arm, and that asymmetry predates this change. Clearing the window
         // instead is what makes them unpublishable rather than merely stale.
         armedAt = nil
-        Log.app.notice("Bottom-Dock guard: released")
+        Log.app.notice("\(BottomDockGuard.Lifecycle.released, privacy: .public)")
     }
 
     // MARK: - Per-event
@@ -178,7 +219,8 @@ final class BottomDockGuardTap {
         // silently stops guarding. Re-arm rather than fail open in silence.
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             let label = String(describing: type)
-            MainActor.assumeIsolated { self.reenable(after: label) }
+            let isTimeout = type == .tapDisabledByTimeout
+            MainActor.assumeIsolated { self.reenable(after: label, isTimeout: isTimeout) }
             return Unmanaged.passUnretained(event)
         }
 
@@ -198,11 +240,35 @@ final class BottomDockGuardTap {
         return Unmanaged.passUnretained(event)
     }
 
-    private func reenable(after reason: String) {
+    private func reenable(after reason: String, isTimeout: Bool) {
         guard let tap else { return }
+        // Only timeouts count toward the window: a user-input disable is not
+        // evidence the callback is slow. Bounded because each cycle is a
+        // session-wide pointer stall (#61).
+        if isTimeout, timeouts.recordTimeout(at: Date()) == .stop {
+            stopAfterTimeouts()
+            return
+        }
         CGEvent.tapEnable(tap: tap, enable: true)
         reenableCount += 1
-        Log.app.notice("Bottom-Dock guard: tap re-enabled after \(reason, privacy: .public)")
+        let line = BottomDockGuard.Lifecycle.reenabled(after: reason)
+        Log.app.notice("\(line, privacy: .public)")
+    }
+
+    private func stopAfterTimeouts() {
+        let record = LiveGuardRecord.TapStopRecord(
+            stoppedAt: Date(), clampCount: clampCount, reenableCount: reenableCount
+        )
+        let line = BottomDockGuard.Lifecycle.stoppedAfterTimeouts(
+            clamps: clampCount, reenables: reenableCount
+        )
+        stop()
+        stoppedAfterTimeouts = true
+        stopRecord = record
+        Log.app.error("\(line, privacy: .public)")
+        // Off the event callback: the owner republishes state, which encodes and
+        // writes defaults, and the callback must stay short.
+        DispatchQueue.main.async { [weak self] in self?.onStoppedAfterTimeouts?() }
     }
 
     // No `deinit` teardown, and the reason is worth stating precisely because the

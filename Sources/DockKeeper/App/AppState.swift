@@ -188,6 +188,15 @@ final class AppState: ObservableObject {
     @Published private(set) var bottomDockGuardDecision: BottomDockGuard.Decision =
         .idle(.featureDisabled)
 
+    /// What the tap is actually doing, observed after the last `apply` (#105).
+    /// Distinct from the decision, which is only the plan.
+    @Published private(set) var bottomDockGuardTapState: BottomDockGuard.TapState = .released
+
+    /// Clamp and re-enable totals of the armed tap, or `nil` when none is armed
+    /// (the counters are unreachable then, by design; see `LiveGuardRecord.tap`).
+    /// Refreshed at reconcile cadence, not per clamp, to keep the callback short.
+    @Published private(set) var bottomDockGuardCounts: (clamps: Int, reenables: Int)?
+
     /// Whether the private screen-watcher symbol resolved on this macOS. Fixed
     /// for the process lifetime; drives the Advanced-tab "unavailable" note.
     let screenCaptureAvailable = ScreenCapture.isAvailable
@@ -240,6 +249,12 @@ final class AppState: ObservableObject {
         self.launchAtLogin = LoginItemManager.isEnabled
         self.loginItemMessage = LoginItemManager.statusMessage
         self.displays = DisplayManager.activeDisplays()
+
+        // The tap can stop itself from its own callback (#61); the caption and
+        // the live record must follow, and nothing else would trigger a reconcile.
+        bottomDockGuardTap.onStoppedAfterTimeouts = { [weak self] in
+            self?.applyBottomDockGuard()
+        }
 
         monitor.onEvent = { [weak self] event in
             guard let self else { return }
@@ -574,7 +589,7 @@ final class AppState: ObservableObject {
     /// function in Core so it is reachable from a test (#84). This property
     /// is the SwiftUI binding and nothing else.
     var bottomDockGuardCaption: String {
-        BottomDockGuard.caption(for: bottomDockGuardDecision)
+        BottomDockGuard.caption(for: bottomDockGuardDecision, tap: bottomDockGuardTapState)
     }
 
     /// The preferred display's live `CGDirectDisplayID`, or `nil` when no
@@ -606,6 +621,14 @@ final class AppState: ObservableObject {
         )
         bottomDockGuardDecision = decision
         bottomDockGuardTap.apply(decision)
+        bottomDockGuardTapState = bottomDockGuardTap.state
+        if let vitals = bottomDockGuardTap.vitals {
+            bottomDockGuardCounts = (clamps: vitals.clampCount, reenables: vitals.reenableCount)
+        } else if let stop = bottomDockGuardTap.stopRecord {
+            bottomDockGuardCounts = (clamps: stop.clampCount, reenables: stop.reenableCount)
+        } else {
+            bottomDockGuardCounts = nil
+        }
         // Strictly after `apply`, so the record describes the tap as it is and
         // not as it was about to be. Publishing from the tail of this one
         // function rather than from its call sites is the same anti-drift rule
@@ -661,7 +684,8 @@ final class AppState: ObservableObject {
             // have (#77). Only this process can answer this about this process.
             accessibilityTrusted: accessibilityTrusted,
             decision: LiveGuardRecord.DecisionRecord(bottomDockGuardDecision),
-            tap: tap
+            tap: tap,
+            tapStop: bottomDockGuardTap.stopRecord
         )
 
         // The policy — ownership, the change guard, the armed heartbeat and the
