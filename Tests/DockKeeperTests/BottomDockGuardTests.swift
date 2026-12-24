@@ -142,8 +142,10 @@ struct BottomDockGuardGeometryTests {
         #expect(BottomDockGuard.bottomEdgeIsFree(0, among: [upper, lower]))
     }
 
-    /// Mirrored displays share a frame. Identity by index, not by frame, or a
-    /// display reports itself as its own blocker.
+    /// Mirrored displays share a frame, and neither may block the other. This
+    /// pins that outcome only. It does not pin the `other != index` exclusion:
+    /// `isBeneath` is false for any frame against itself (`maxY > maxY`), so the
+    /// exclusion is not observable through equal frames (#63).
     @Test("Mirrored displays sharing a frame do not block each other")
     func mirroredDisplaysAreFree() {
         let frames = [laptop, laptop]
