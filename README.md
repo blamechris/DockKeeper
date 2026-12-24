@@ -133,8 +133,7 @@ DockKeeper is running. `dockkeeper status --live` asks the copy that *is*
 running what it holds: the settings it has in memory, whether it sees the
 Accessibility permission, whether the bottom-Dock guard's pointer tap is armed,
 and whether any of that disagrees with the settings on this Mac — an external
-`defaults write` to the bottom-guard setting never reaches a running app, so the
-two can drift apart. With nothing running it says so and prints no guard state,
+`defaults write` that the app has not yet processed leaves the two apart. With nothing running it says so and prints no guard state,
 rather than guessing at one. Exit codes: `0` live and agreeing, `3` nothing
 published, `4` the publisher is gone, `5` the record could not be read, `6` live
 but diverging.

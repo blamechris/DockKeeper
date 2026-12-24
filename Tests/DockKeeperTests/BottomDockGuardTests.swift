@@ -992,12 +992,14 @@ struct BottomDockGuardSettingTests {
         #expect(settings.lockBottomDockToDisplay == false)
     }
 
-    /// The guard's tap is driven by the app, not by an external writer, so the
-    /// key is deliberately absent from `externallyObservedKeys` — but it IS
-    /// re-read in `syncFromSettings`, which is how a CLI edit reaches a running
-    /// app without a KVO storm.
-    @Test("Not externally observed")
-    func notExternallyObserved() {
-        #expect(!Settings.externallyObservedKeys.contains("lockBottomDockToDisplay"))
+    /// #98: the key is externally observed. It used to be absent while
+    /// `syncFromSettings` still re-read it, so an unrelated CLI edit (`lock left`)
+    /// silently adopted an external `defaults write` to it and cleared the
+    /// divergence that would have shown it. Observing it makes the write take
+    /// effect promptly instead.
+    @Test("Externally observed, so an external write reaches a running app (#98)")
+    func externallyObserved() {
+        #expect(Settings.externallyObservedKeys.contains("lockBottomDockToDisplay"))
+        #expect(Settings.externallyObservedKeys.contains("enabled"))
     }
 }

@@ -133,8 +133,9 @@ enum Diagnostics {
     /// `AXIsProcessTrusted()` for the granted terminal that launched this
     /// process rather than for the GUI app (#77). And `off — not enabled in
     /// Preferences` while the tap was actively clamping the pointer to `y = -3`,
-    /// because an external `defaults write` to `lockBottomDockToDisplay` is not
-    /// in `Settings.externallyObservedKeys` and so never reached the running app.
+    /// because an external `defaults write` to `lockBottomDockToDisplay` was not
+    /// in `Settings.externallyObservedKeys` (it is since #98) and so never reached
+    /// the running app.
     ///
     /// This row is the missing half. It does not correct the rows above — they
     /// are honest about what this machine's disk says — it reports whether the

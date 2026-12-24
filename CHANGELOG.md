@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## [Unreleased]
 
+### Fixed
+
+- An external `defaults write` to the bottom-Dock guard toggle now takes effect promptly in a running app, instead of being silently adopted later by an unrelated CLI edit while `--diagnostics` reported agreement (#98).
+
 ### Documentation
 
 - Recorded two decisions in the decision log: pausing keeps the bottom-Dock guard on (ADR-015, #62), and `status` leaves an untimed pause's age to `--diagnostics` (ADR-014, #67).

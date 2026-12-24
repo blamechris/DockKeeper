@@ -220,9 +220,10 @@ public struct LiveGuardRecord: Codable, Equatable, Sendable {
     /// Three fields, not the whole of `Settings`, and the choice is the point:
     /// these are the inputs to `BottomDockGuard.decide` that a user can change
     /// from outside the app. `lockBottomDockToDisplay` is the one that caused
-    /// the false negative — it is absent from `Settings.externallyObservedKeys`,
-    /// so an external `defaults write` to it is invisible to a running app, and
-    /// nothing could see the resulting disagreement until this record existed.
+    /// the false negative — it was absent from `Settings.externallyObservedKeys`
+    /// until #98, so an external `defaults write` to it was invisible to a
+    /// running app, and nothing could see the resulting disagreement until this
+    /// record existed.
     public struct HeldSettings: Codable, Equatable, Sendable {
         public let isEnabled: Bool
         public let lockEdge: DockOrientation
