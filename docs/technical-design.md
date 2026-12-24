@@ -447,9 +447,6 @@ Consequences:
 - Window restore realizes the kickoff's full permission model *feature-scoped*: contextual explanation before prompting, one prompt on enable, denial/revocation handled as a graceful no-op with a caption note and a deep link — no `Awaiting Permission` app state, because the feature degrades in place rather than blocking the app.
 - The `Log.accessibility` category (previously reserved) is now used by `WindowLayoutPreserver` — count-only, no window titles or app names (§12). The still-future follow-window feature would extend, not introduce, this permission posture.
 
----
-
-
 ### 10a. Bottom-Dock guard (DK-FR-014 / ADR-015)
 
 The one mechanism that keeps a **bottom** Dock on a chosen display when
@@ -522,6 +519,8 @@ control (ADR-015). That a *real hand* cannot therefore complete the summon is
 **INFERRED** — it needs a two-display rig with free bottom edges, and is an open
 obligation, not a shipped claim. §3d of the [test strategy](test-strategy.md)
 carries the row.
+
+---
 
 ## 11. Persistence
 
@@ -630,7 +629,7 @@ The **writer half inside the app is [INFERRED — unit and harness evidence only
 | Local diagnostics can be disabled | ✅ os_log debug is opt-in via `verboseLogging`; new file diagnostics opt-in |
 | Bounded log retention | os_log: system-managed ✅. New diagnostics file: ring-buffer, cap ~1 MB / 7 days, PROPOSED |
 | Published live state stays local (DK-FR-015, §11.2) | CONFIRMED local-only — `liveGuardRecord` is one key in the app's **own** `UserDefaults` domain: readable by anything already running as this user, by nothing else, and by no network path (DK-NFR-002 is untouched — the feature adds no request). The reader scopes on the writer's uid, so under fast user switching another account's record is reported as another account's and never as this session's state. Contents are a pid/uid/start-time triple, app version, bundle path, two timestamps, the three guard settings, and display ids with frames — **no window titles, no app names, no user content**, consistent with the row above about `Log.accessibility`. The bundle path embeds the user's home directory, so it follows `InstancePeer.bundlePath`'s rule: it may reach a report the user *chooses* to paste and **never** reaches `os.Logger`. Both surfaces render every stamp as a relative age, never a wall clock (DK-PRIV-001 S2, matching `Screen-share:` and `Paused:`) |
-| Security posture | No elevated privileges, no helper tools, no XPC surface, no input monitoring. `dlsym` of `CoreDock` executes in-process with user privileges only. Hardened runtime + notarization at distribution (§13). `killall` is invoked by absolute path (`/usr/bin/killall`) ✅ |
+| Security posture | No elevated privileges, no helper tools, no XPC surface, no input monitoring by default (the opt-in bottom-Dock guard installs a `CGEventTap` over mouse-move/drag events while armed and only while Accessibility is granted — §10a, [PRIVACY.md](../PRIVACY.md)). `dlsym` of `CoreDock` executes in-process with user privileges only. Hardened runtime + notarization at distribution (§13). `killall` is invoked by absolute path (`/usr/bin/killall`) ✅ |
 
 ---
 

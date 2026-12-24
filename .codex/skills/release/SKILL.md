@@ -71,15 +71,13 @@ Release notes live in the root `CHANGELOG.md` (Keep a Changelog): move *Unreleas
 
 Produce the exact artifacts that will be published — never publish from a stale build.
 
-The full §3–§5 sequence, in this order — it is load-bearing:
+Run the whole §3–§5 sequence through the driver, never by hand:
 
 ```bash
-export SIGNING_IDENTITY="Developer ID Application: Christopher Pishaki (PG8VP4PTGV)"
-VERSION=x.y.z Scripts/build-app.sh release
-Scripts/notarize.sh dist/DockKeeper.app          # staple the APP first
-Scripts/package-dmg.sh
-Scripts/notarize.sh dist/DockKeeper-x.y.z.dmg    # then the image
+SIGNING_IDENTITY="Developer ID Application: Christopher Pishaki (PG8VP4PTGV)" Scripts/release.sh x.y.z
 ```
+
+`Scripts/release.sh` builds and signs, notarizes and staples the app, packages the DMG from the stapled app, then notarizes the DMG, asserting a postcondition between each step (including that the bundle reports the requested version). It refuses an ad-hoc or missing identity and refuses to start if `ALLOW_UNSTAPLED_APP` is set. Its final line is the stapled DMG's sha256, which is the cask value. Do not re-run `build-app.sh` afterwards: it rebuilds the bundle and discards the stapled ticket.
 
 **Footgun:** the app must be stapled before packaging, or cask-installed copies carry no ticket and first launch needs Apple's Gatekeeper service. `package-dmg.sh` enforces this; `ALLOW_UNSTAPLED_APP=1` is for test builds only and must never produce a shipped artifact.
 
@@ -96,6 +94,8 @@ Publishing is a GitHub release plus the Homebrew cask — there is no package re
 **Footgun that broke v0.9.0:** stapling rewrites the DMG. The `sha256` for `Casks/dockkeeper.rb` and the release notes must come from **`Scripts/notarize.sh`'s final line**, never from `package-dmg.sh`'s informational hash. Verify the value with `shasum -a 256` on the exact file you upload.
 
 Notarization is interactive-ish and slow (two submissions, minutes each) and needs owner-local credentials — never retry blindly on failure; read the notary log the script prints.
+
+After the GitHub release is published, mirror the **whole** `Casks/dockkeeper.rb` into `blamechris/homebrew-tap` and push it. This is a checklist §7 box; the in-repo cask reaches nobody, and the tap is what `brew install --cask blamechris/tap/dockkeeper` resolves. Verify the tap with `brew update && brew info --cask blamechris/tap/dockkeeper` reporting the NEW version before ticking the box.
 
 Show the publish output in full — do not truncate it, so any auth URL, OTP prompt, or warning is visible to the user.
 

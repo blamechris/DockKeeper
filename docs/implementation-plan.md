@@ -101,10 +101,10 @@ Owner-directed 2026-07-23 (ADR-008): full DockLock replacement requires pinning 
 
 - ✅ **Spike core question resolved same day** ([separate-spaces-pinning](spikes/separate-spaces-pinning.md)): detection via public visibleFrame insets CONFIRMED; the mode is edge-asymmetric — left/right Docks follow the main display (CONFIRMED both directions), bottom Docks don't.
 - ✅ **ADR-009 shipped 2026-07-23**: left/right pinning works in separate-Spaces mode through the existing `MainDisplayPinner` (a `dockEdge` gate in `decide`); bottom declines with two-remedy guidance copy. Zero new mechanisms, zero permissions, no menu-bar cost in this mode.
-- 🟡 **Remaining research track**: bottom-Dock-with-separate-Spaces (DockLock's niche). Candidates queued in the spike (pointer summon, AX, killall-relocation), deprioritized; would need its own ADR and possibly opt-in Accessibility.
+- ✅ **Bottom-Dock-with-separate-Spaces (DockLock's niche) resolved by ADR-015 / DK-FR-014**: the Dock cannot be relocated by any userspace process, so the guard blocks the pointer summon instead (opt-in Accessibility, off by default). DK-FR-014 has no milestone of its own; it is absorbed into M8, which ships it. On-device status lives in [test strategy §3d](test-strategy.md).
 - ⏳ **Hardware validation**: matrix cells for left/right pinning in this mode under wake/replug (with the standard recovery machinery); the reliability bar (Decision 3) governs.
 
-**Acceptance.** Left/right pinning survives the matrix in separate-Spaces mode without oscillation (no drift source exists — the pointer can't summon left/right Docks, CONFIRMED); bottom remains an honest decline until a mechanism earns its ADR.
+**Acceptance.** Left/right pinning survives the matrix in separate-Spaces mode without oscillation (no drift source exists — the pointer can't summon left/right Docks, CONFIRMED); bottom declines honestly unless the opt-in guard (ADR-015, DK-FR-014) is on.
 
 ## M9 — Window restore across a pin (opt-in comfort feature, ADR-010) ✅ code complete (2026-07-23)
 

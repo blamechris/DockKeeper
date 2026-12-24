@@ -17,8 +17,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 - `--diagnostics` now says the bottom-Dock guard is "not released by pausing" instead of pointing at a line "below" it (#88).
 - An external `defaults write` to the bottom-Dock guard toggle now takes effect promptly in a running app, instead of being silently adopted later by an unrelated CLI edit while `--diagnostics` reported agreement (#98).
 
+### Changed
+
+- `Scripts/build-app.sh` (and so `Scripts/run-app.sh`) now warns when it ad-hoc signs: every ad-hoc rebuild is a new code identity, so a previously granted Accessibility permission does not carry over and the bottom-Dock guard and window restore wait for permission even though System Settings still shows DockKeeper switched on. Build with `SIGNING_IDENTITY` to test them (#81).
+
 ### Documentation
 
+- Release skill now drives `Scripts/release.sh` and names the Homebrew tap mirror step (#74).
+- Accuracy sweep: parity-assessment counts and ship dates, a `DK-FR-014` user-visible-behavior paragraph and S13 (DockKeeper-off reason), `S9` marked confirmed with a `kill -9` row in the manual matrix, technical-design structure and input-monitoring wording, implementation-plan M8 status (#75, #63).
 - Recorded two decisions in the decision log: pausing keeps the bottom-Dock guard on (ADR-015, #62), and `status` leaves an untimed pause's age to `--diagnostics` (ADR-014, #67).
 
 ## [0.9.5] — 2026-09-26
