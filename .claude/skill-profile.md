@@ -24,6 +24,26 @@
 ## Skill Targets
 targets: claude, gemini, codex
 
+## autonomous-dev-flow Customizations
+
+### Self-merge posture
+
+**Gated.** Delegated implementation in normal and prime-directive modes includes merging its in-scope PRs once every Unattended Merge Gate condition is met, then verifying and recording delivery. Honor explicit user holds and actual repository/host restrictions. Set by /project-genesis; flip it by editing both pins.
+
+Owner rule (2026-12-24): no repository requires the owner to merge personally. The only exception is a project that deploys to an app store, or is in production with a user base; this repository is neither today. Forked or outside-contributor PRs still need the owner's approval, and any deploy or release step keeps its own gate.
+
+- Releases (GitHub release, notarized DMG, Homebrew cask) remain owner-gated; AGENTS.md and docs/release-checklist.md are authoritative. Signing/account interactions, installing over or terminating the owner's running app, Accessibility grants and live Dock/display changes remain owner actions.
+
+## tackle-issues Customizations
+
+### Self-merge posture
+
+**Gated.** Delegated implementation in normal and prime-directive modes includes merging its in-scope PRs once every Unattended Merge Gate condition is met, then verifying and recording delivery. Honor explicit user holds and actual repository/host restrictions. Set by /project-genesis; flip it by editing both pins.
+
+Owner rule (2026-12-24): no repository requires the owner to merge personally. The only exception is a project that deploys to an app store, or is in production with a user base; this repository is neither today. Forked or outside-contributor PRs still need the owner's approval, and any deploy or release step keeps its own gate.
+
+- Releases (GitHub release, notarized DMG, Homebrew cask) remain owner-gated; AGENTS.md and docs/release-checklist.md are authoritative. Signing/account interactions, installing over or terminating the owner's running app, Accessibility grants and live Dock/display changes remain owner actions.
+
 ## agent-review Customizations
 - **Persona:** a macOS systems engineer who ships signed, notarized menu-bar utilities — fluent in Swift 6 concurrency, SwiftPM packaging, codesign/notarization, and the private-vs-public API line. Skeptical of unverified claims: the repo's evidence labels are a review criterion, not decoration.
 - **Code quality criteria:** Swift 6 strict-concurrency correctness (actor isolation, `@MainActor` boundaries, no unstructured `Task` leaks); private-API use confined to the CoreDock adapter behind `dlsym` with a working public fallback and an honest `Degraded` state; no polling added without evidence that event-driven monitoring is insufficient (rule 19); no force-unwraps on system-provided optionals.
