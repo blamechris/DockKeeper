@@ -101,52 +101,48 @@ func observedInstances() -> [ObservedInstance] {
 
 let arguments = Array(CommandLine.arguments.dropFirst())
 
-guard let command = arguments.first else {
-    printUsage()
+// The argument table lives in Core (`CLICommand`) so every token is accounted for
+// by one tested parser. Nothing below runs for an invalid command line (#97).
+let parsed: CLICommand
+switch CLICommand.parse(arguments) {
+case .success(let command):
+    parsed = command
+case .failure(let error):
+    switch error {
+    case .noCommand:
+        printUsage()
+    case .unknownCommand(let command):
+        print("error: unknown command '\(command)'")
+        printUsage()
+    case .invalidEdge:
+        print("error: expected one of bottom, left, right")
+    case .unexpectedArguments(let command, let extras):
+        print("error: unexpected argument(s) for \(command): \(extras.joined(separator: " "))")
+        printUsage()
+    case .unknownStatusOption(let options):
+        print("error: unknown option for status: \(options.joined(separator: " "))")
+        printUsage()
+    }
     exit(EXIT_FAILURE)
 }
 
-switch command {
-case "lock":
-    guard
-        let edgeArg = arguments.dropFirst().first,
-        let edge = DockOrientation(defaultsValue: edgeArg),
-        DockOrientation.userSelectable.contains(edge)
-    else {
-        print("error: expected one of bottom, left, right")
-        exit(EXIT_FAILURE)
-    }
+switch parsed {
+case .lock(let edge):
     settings.isEnabled = true
     settings.lockEdge = edge
     controller.forceOrientation(edge)
     print("Locked Dock to \(edge.displayName).")
 
-case "unlock":
+case .unlock:
     settings.isEnabled = false
     print("DockKeeper disabled. The Dock will no longer be enforced.")
 
-case "status":
-    // Trailing arguments used to be discarded silently, so `dockkeeper status
-    // --liv` printed the configured-state block and exited 0 — a typo answering
-    // a question nobody asked, which is the acceptance criterion for #78
-    // violated by a slip of the finger. Every token is accounted for now.
-    let statusArguments = Array(arguments.dropFirst())
-    switch statusArguments {
-    case []:
-        runStatus()
-    case ["--live"]:
-        exit(runLiveStatus())
-    default:
-        print("error: unknown option for status: \(statusArguments.joined(separator: " "))")
-        printUsage()
-        exit(EXIT_FAILURE)
-    }
+case .status:
+    runStatus()
 
-case "-h", "--help", "help":
-    printUsage()
+case .statusLive:
+    exit(runLiveStatus())
 
-default:
-    print("error: unknown command '\(command)'")
+case .help:
     printUsage()
-    exit(EXIT_FAILURE)
 }
