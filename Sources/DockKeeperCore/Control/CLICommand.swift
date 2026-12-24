@@ -14,7 +14,7 @@ public enum CLICommand: Equatable, Sendable {
     case statusLive
     case help
 
-    public enum ParseError: Equatable, Sendable {
+    public enum ParseError: Error, Equatable, Sendable {
         /// No arguments at all.
         case noCommand
         case unknownCommand(String)

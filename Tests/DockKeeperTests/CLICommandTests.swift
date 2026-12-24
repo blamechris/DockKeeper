@@ -44,6 +44,8 @@ struct CLICommandTests {
         #expect(CLICommand.parse(["lock"]) == .failure(.invalidEdge))
         #expect(CLICommand.parse(["lock", "top"]) == .failure(.invalidEdge))
         #expect(CLICommand.parse(["lock", "sideways"]) == .failure(.invalidEdge))
+        #expect(CLICommand.parse(["lock", "top", "extra"]) == .failure(.invalidEdge))
+        #expect(CLICommand.parse(["lock", "LEFT"]) == .success(.lock(.left)))
         #expect(CLICommand.parse(["frobnicate"]) == .failure(.unknownCommand("frobnicate")))
     }
 }
