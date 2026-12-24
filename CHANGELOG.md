@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## [Unreleased]
 
+### Removed
+
+- The `(another user)` marker in `--diagnostics`' `Other instances:` row. It could not appear in its stated scenario, because the instance list is scoped to the current login session (#101).
+
 ### Fixed
 
 - Turning diagnostics on no longer deletes unrelated old files in `~/Library/Logs/DockKeeper`; only `dockkeeper.log` and its rotated copy are pruned (#95).

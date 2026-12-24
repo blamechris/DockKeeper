@@ -693,8 +693,8 @@ Given DockKeeper is running in user A's session (fast user switching)
 When user B launches DockKeeper in their own session
 Then B's launch proceeds — each user has their own Dock and their own
      instance, because the guard yields only to a same-uid peer  [CONFIRMED — unit]
-And `--diagnostics` in either session lists the other's copy
-     marked `(another user)`                                     [ADR-012 amendment]
+And `--diagnostics` lists only instances in its own login session; the other
+     user's copy is not enumerable from here                     [INFERRED — NSRunningApplication is session-scoped; #101]
 
 S9 — The CLI is unaffected
 When `dockkeeper lock left` (or any CLI command) runs while the app runs
