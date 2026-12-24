@@ -10,7 +10,7 @@ import Foundation
 /// GitHub issue.
 ///
 /// Bounds: the file rotates once past ~1 MB (one `.1` predecessor kept) and
-/// anything older than 7 days is pruned when logging is (re)enabled. Content
+/// its own files older than 7 days are pruned when logging is (re)enabled. Content
 /// rules match the os_log discipline: edge names, event names, and numeric
 /// display IDs only — never window titles, app names, or other sensitive
 /// values.
