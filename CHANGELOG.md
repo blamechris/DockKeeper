@@ -21,7 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ### Changed
 
-- `status`, Shortcuts and `--diagnostics` now share one classification of the pause record, each keeping its own wording; CI now fails if `--diagnostics` ever formats a wall-clock date (#70).
+- `status`, Shortcuts and `--diagnostics` now share one classification of the pause record, each keeping its own wording; a CI check now flags the common date-formatting calls (`formatted(`, `DateFormatter`, `FormatStyle`) in the `--diagnostics` source (#70).
 
 ### Documentation
 
