@@ -219,14 +219,11 @@ enum Diagnostics {
     /// guard can never disagree about **what is running** — the same anti-drift
     /// reason `InstanceGuard.oneShotFlags` is shared rather than re-spelled.
     ///
-    /// They do deliberately differ about what counts as a *duplicate*. Since the
-    /// guard became session-scoped it ignores instances owned by another uid
-    /// (fast user switching: a different user's Dock, not a duplicate), while
-    /// this report still lists them — support wants to know a second user is
-    /// running one. Those entries are marked `(another user)` precisely so the
-    /// report cannot mislead in the other direction: without the marker, support
-    /// would read a foreign pid as the recovery handle below and tell the user
-    /// to kill a process they can neither see nor signal.
+    /// The enumeration is `NSRunningApplication`, which is scoped to the current
+    /// GUI login session, so another user's instance under fast user switching
+    /// never appears here. A `(another user)` marker for it was dead code in its
+    /// stated scenario and has been removed (#101); the report lists only what
+    /// this session can see and signal.
     ///
     /// Each pid printed here is also the recovery handle: an
     /// `LSUIElement` agent has no Force Quit row, so `kill -9 <pid>` is the only
@@ -241,13 +238,10 @@ enum Diagnostics {
             selfPID: ProcessInfo.processInfo.processIdentifier
         )
         guard !others.isEmpty else { return "none" }
-        let me = getuid()
         return others
             .map { app -> String in
                 let path = app.bundleURL?.path ?? "unknown path"
-                let uid = SingleInstance.processInfo(of: app.processIdentifier)?.uid
-                let foreign = (uid != nil && uid != me) ? " (another user)" : ""
-                return "pid \(app.processIdentifier) at \(path)\(foreign)"
+                return "pid \(app.processIdentifier) at \(path)"
             }
             .joined(separator: ", ")
     }
