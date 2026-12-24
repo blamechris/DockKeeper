@@ -106,6 +106,12 @@ public final class Settings: @unchecked Sendable {
     /// The keys whose external (e.g. CLI) edits should refresh a running app —
     /// observed via KVO by `DockMonitor` (DK-FR-007-S3).
     ///
+    /// `lockBottomDockToDisplay` is observed (#98). It used to be left out, but
+    /// `syncFromSettings` re-read it on every *other* key's change, so an unrelated
+    /// CLI edit silently adopted an external write to it while a divergence report
+    /// showed agreement. Observing it makes an external write take effect promptly
+    /// and keeps the app, the disk and the report in step.
+    ///
     /// `screenShareHideRecord` is deliberately **absent**. This app writes it on
     /// every capture hide and every restore; observing it would turn each one
     /// into a `.settingsChanged` event and a full reconcile, falsifying ADR-011's
@@ -121,7 +127,9 @@ public final class Settings: @unchecked Sendable {
     /// every event while `.paused`, so the write during a pause could not be
     /// acted on.) Letting an external writer *drive* pause by writing this key
     /// is a separate feature, and would need that double reconcile solved first.
-    static let externallyObservedKeys = [Keys.enabled, Keys.lockEdge, Keys.preferredDisplayFingerprint]
+    static let externallyObservedKeys = [
+        Keys.enabled, Keys.lockEdge, Keys.preferredDisplayFingerprint, Keys.lockBottomDockToDisplay,
+    ]
 
     /// Backing store handle for KVO observation by `DockMonitor`.
     var observableDefaults: UserDefaults { defaults }

@@ -361,8 +361,8 @@ struct LiveGuardReportTests {
     func divergenceIsTheHeadline() {
         // The exact shape of the false negative: an external `defaults write`
         // turned the feature off on disk, the running app never observed it
-        // because the key is not in `externallyObservedKeys`, and the tap kept
-        // clamping. Before this line nothing could see both halves at once.
+        // because the key was not in `externallyObservedKeys` (it is since #98), and
+        // the tap kept clamping. Before this line nothing could see both halves at once.
         let stored = record(
             settings: held(bottomGuard: true),
             decision: .guarding(zones: [zone(7)], skipped: [], partiallyGuarded: []),
@@ -371,8 +371,7 @@ struct LiveGuardReportTests {
         let rendered = lines(.live(stored), onDisk: disk(bottomGuard: false))
         #expect(rendered.contains("Divergence:    bottom-guard: app=on disk=off"))
         #expect(rendered.contains("               The running app's values are the ones in force."))
-        #expect(rendered.contains("               An external `defaults write` to the bottom-guard key never reaches a"))
-        #expect(rendered.contains("               running app — it is not in the watched set — so this is expected."))
+        #expect(rendered.contains("               The enabled, edge and bottom-guard keys ARE watched for external edits, so a"))
     }
 
     @Test("Every divergent field is named, not just the first")
@@ -566,18 +565,18 @@ struct LiveGuardReportTests {
         ).selfContradictions.isEmpty)
     }
 
-    @Test("Divergence advice is per-field, so it cannot contradict the divergence it explains")
-    func adviceIsPerField() {
-        // A blanket "a defaults write reaches a running app only for enabled,
-        // lockEdge, ..." is self-contradicting when the divergent field IS
-        // `enabled`: it names the key on both sides of its own sentence.
-        let unwatched = lines(.live(record(settings: held(bottomGuard: true))), onDisk: disk(bottomGuard: false))
-        #expect(unwatched.contains("               An external `defaults write` to the bottom-guard key never reaches a"))
-        #expect(!unwatched.contains("               The edge and enabled keys ARE watched for external edits, so a"))
-
-        let watched = lines(.live(record(settings: held(enabled: true))), onDisk: disk(enabled: false))
-        #expect(watched.contains("               The edge and enabled keys ARE watched for external edits, so a"))
-        #expect(!watched.contains("               An external `defaults write` to the bottom-guard key never reaches a"))
+    @Test("Every held key is watched, so a divergence is never excused as expected (#98)")
+    func adviceNamesAllWatchedKeys() {
+        let watchedLine = "               The enabled, edge and bottom-guard keys ARE watched for external edits, so a"
+        let staleExcuse = "never reaches a"
+        for (heldSettings, diskSettings) in [
+            (held(bottomGuard: true), disk(bottomGuard: false)),
+            (held(enabled: true), disk(enabled: false)),
+        ] {
+            let rendered = lines(.live(record(settings: heldSettings)), onDisk: diskSettings)
+            #expect(rendered.contains(watchedLine))
+            #expect(!rendered.contains { $0.contains(staleExcuse) })
+        }
     }
 
     @Test("Several live publishers are named rather than one being presented as the truth")

@@ -887,6 +887,10 @@ final class AppState: ObservableObject {
         }
         if lockBottomDockToDisplay != settings.lockBottomDockToDisplay {
             lockBottomDockToDisplay = settings.lockBottomDockToDisplay
+            // The didSet is suppressed while syncing (no unsolicited permission
+            // dialog, DK-FR-014 S5), so enact the guard change here (#98). Unlike
+            // the toggle itself this never requests Accessibility.
+            applyBottomDockGuard()
         }
         refreshPreferredSelection()
         if isEnabled != settings.isEnabled {

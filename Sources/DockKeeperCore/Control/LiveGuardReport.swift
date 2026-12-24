@@ -281,35 +281,24 @@ public enum LiveGuardReport {
         //
         // The advice is per-field rather than a blanket sentence, because the two
         // kinds of key fail differently and a single sentence has to be wrong
-        // about one of them. An unwatched key genuinely cannot reach a running
-        // app, so the app's value stays in force and that is working as designed.
-        // A watched key should have arrived, so a disagreement there is not an
-        // explanation — it is a second symptom.
+        // about one of them. All three keys are watched, so a disagreement is
+        // not an explanation — it is a second symptom.
         lines.append(row("", "The running app's values are the ones in force."))
-        if unwatchedKeysDiverge(held, onDisk) {
-            lines.append(row("", "An external `defaults write` to the bottom-guard key never reaches a"))
-            lines.append(row("", "running app — it is not in the watched set — so this is expected."))
-        }
         if watchedKeysDiverge(held, onDisk) {
-            lines.append(row("", "The edge and enabled keys ARE watched for external edits, so a"))
+            lines.append(row("", "The enabled, edge and bottom-guard keys ARE watched for external edits, so a"))
             lines.append(row("", "disagreement there means the app has not processed the change."))
         }
         return lines
     }
 
-    /// Whether a divergent field is one an external write can never deliver.
-    /// `lockBottomDockToDisplay` is absent from `Settings.externallyObservedKeys`,
-    /// which is the whole mechanism behind the false negative that motivated this.
-    private static func unwatchedKeysDiverge(
-        _ held: LiveGuardRecord.HeldSettings, _ onDisk: DiskSettings
-    ) -> Bool {
-        held.lockBottomDockToDisplay != onDisk.lockBottomDockToDisplay
-    }
-
+    /// Every key `HeldSettings` carries is externally observed (#98: the
+    /// bottom-guard key joined `Settings.externallyObservedKeys`), so any
+    /// disagreement means the running app has not processed a change.
     private static func watchedKeysDiverge(
         _ held: LiveGuardRecord.HeldSettings, _ onDisk: DiskSettings
     ) -> Bool {
         held.isEnabled != onDisk.isEnabled || held.lockEdge != onDisk.lockEdge
+            || held.lockBottomDockToDisplay != onDisk.lockBottomDockToDisplay
     }
 
     /// Each field the running app and the disk disagree about, as a phrase.
