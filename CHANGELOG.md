@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## [Unreleased]
 
+### Documentation
+
+- Recorded two decisions in the decision log: pausing keeps the bottom-Dock guard on (ADR-015, #62), and `status` leaves an untimed pause's age to `--diagnostics` (ADR-014, #67).
+
 ## [0.9.5] — 2026-09-26
 
 Sixth public beta. It makes DockKeeper checkable: you can ask the copy running in your menu bar what it is actually holding. It also stops the app's own text contradicting the bottom-Dock guard.
