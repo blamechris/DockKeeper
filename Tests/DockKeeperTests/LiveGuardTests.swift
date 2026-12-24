@@ -433,8 +433,12 @@ struct LiveGuardReportTests {
         let derived = LiveGuardReport.DerivedObservation(
             accessibilityTrusted: true, decision: .guarding(zones: [zone(7)], skipped: [], partiallyGuarded: [])
         )
+        // Today a self-stop is loud: a self-contradiction, so the gate reports it as diverging.
+        #expect(LiveGuardReport.status(for: .live(stopped), onDisk: disk()) == .liveButDiverging)
         #expect(LiveGuardReport.diagnosticsLine(for: .live(stopped), onDisk: disk(), derived: derived, now: anchor)
-            .hasSuffix("; stopped after timeouts, 412 clamp(s), 4 re-arm(s)"))
+            == "**DIVERGES** — pid 4242: the guard stopped itself after repeated tap timeouts, so nothing is"
+            + " being filtered; the rows above are re-derived and the running app's values are what act"
+            + " (read 0s ago); stopped after timeouts, 412 clamp(s), 4 re-arm(s)")
     }
 
     @Test("The live row carries the armed tap's counters, and omits them when nothing is armed")

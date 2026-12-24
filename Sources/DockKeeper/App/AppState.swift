@@ -192,11 +192,6 @@ final class AppState: ObservableObject {
     /// Distinct from the decision, which is only the plan.
     @Published private(set) var bottomDockGuardTapState: BottomDockGuard.TapState = .released
 
-    /// Clamp and re-enable totals of the armed tap, or `nil` when none is armed
-    /// (the counters are unreachable then, by design; see `LiveGuardRecord.tap`).
-    /// Refreshed at reconcile cadence, not per clamp, to keep the callback short.
-    @Published private(set) var bottomDockGuardCounts: (clamps: Int, reenables: Int)?
-
     /// Whether the private screen-watcher symbol resolved on this macOS. Fixed
     /// for the process lifetime; drives the Advanced-tab "unavailable" note.
     let screenCaptureAvailable = ScreenCapture.isAvailable
@@ -622,13 +617,6 @@ final class AppState: ObservableObject {
         bottomDockGuardDecision = decision
         bottomDockGuardTap.apply(decision)
         bottomDockGuardTapState = bottomDockGuardTap.state
-        if let vitals = bottomDockGuardTap.vitals {
-            bottomDockGuardCounts = (clamps: vitals.clampCount, reenables: vitals.reenableCount)
-        } else if let stop = bottomDockGuardTap.stopRecord {
-            bottomDockGuardCounts = (clamps: stop.clampCount, reenables: stop.reenableCount)
-        } else {
-            bottomDockGuardCounts = nil
-        }
         // Strictly after `apply`, so the record describes the tap as it is and
         // not as it was about to be. Publishing from the tail of this one
         // function rather than from its call sites is the same anti-drift rule

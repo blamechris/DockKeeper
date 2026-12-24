@@ -96,14 +96,14 @@ public enum LiveGuardReport {
             let age = age(from: record.observedAt, to: now)
             // The running tap's counters, which no re-derived row can know (#61).
             // Absent when nothing is armed: they are unreachable then by design.
-            var counts = ""
-            if let tap = record.tap {
-                counts = "; \(tap.clampCount) clamp(s), \(tap.reenableCount) re-arm(s)"
-            } else if let stop = record.tapStop {
-                counts = "; stopped after timeouts, \(stop.clampCount) clamp(s), \(stop.reenableCount) re-arm(s)"
-            }
+            // A self-stopped guard is always a self-contradiction, so its totals
+            // only ever appear on the DIVERGES line below.
+            let armedCounts = record.tap.map { "; \($0.clampCount) clamp(s), \($0.reenableCount) re-arm(s)" } ?? ""
+            let stoppedCounts = record.tapStop.map {
+                "; stopped after timeouts, \($0.clampCount) clamp(s), \($0.reenableCount) re-arm(s)"
+            } ?? ""
             guard !diffs.isEmpty else {
-                return "live — pid \(record.writer.pid) agrees with every row above (read \(age))\(counts)"
+                return "live — pid \(record.writer.pid) agrees with every row above (read \(age))\(armedCounts)"
             }
             // The rows above this one were re-derived from disk and from *this*
             // process's view of the Accessibility grant. Saying so here is the
@@ -111,7 +111,7 @@ public enum LiveGuardReport {
             // explains why.
             return "**DIVERGES** — pid \(record.writer.pid): \(diffs.joined(separator: "; "))"
                 + "; the rows above are re-derived and the running app's values are what act (read \(age))"
-                + counts
+                + armedCounts + stoppedCounts
         case .noRecord:
             return "none published — no instance is running, or it predates this feature"
         case .unreadable(let reason):

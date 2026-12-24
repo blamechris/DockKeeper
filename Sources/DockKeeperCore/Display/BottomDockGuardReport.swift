@@ -44,6 +44,12 @@ import Foundation
 /// there is anything that counts.
 extension BottomDockGuard {
 
+    /// The bottom-Dock toggle's label in Preferences.
+    public static let toggleLabel = "Keep a bottom Dock on my preferred display"
+
+    /// The Accessibility button under the toggle.
+    public static let accessibilityButtonLabel = "Open Accessibility Settings"
+
     /// The fixed description under the bottom-Dock toggle in Preferences.
     ///
     /// It states the mechanism, not an outcome. It used to add "While this is
@@ -54,11 +60,6 @@ extension BottomDockGuard {
     /// rather than reversed: "they keep working" rests on one corner of one
     /// rig. The cost that *is* confirmed — the Dock can't be summoned on those
     /// displays — is the sentence before it.
-    public static let toggleLabel = "Keep a bottom Dock on my preferred display"
-
-    /// The Accessibility button under the toggle.
-    public static let accessibilityButtonLabel = "Open Accessibility Settings"
-
     /// DECISION (#89): the arrangement sentence stays **static**. It is a general
     /// explanation of the policy, shown whether or not any display currently
     /// overhangs another; the live caption below it already states the
