@@ -41,12 +41,14 @@ struct PauseReadingTests {
         #expect(PauseReading.classify(PauseRecord(pausedAt: now, pausedUntil: now), now: now) == .overdue(until: now))
     }
 
+    // The bound is `DisplayDuration`'s 9.0e18 s (unchanged from the old
+    // StatusSummary logic); 1e18 still classifies, so these stamps exceed it.
     @Test("An absurd deadline is unreadable rather than trapping")
     func unreadable() {
-        let far = Date(timeIntervalSinceReferenceDate: 1e18)
+        let far = Date(timeIntervalSinceReferenceDate: 1e300)
         let record = PauseRecord(pausedAt: now, pausedUntil: far)
         #expect(PauseReading.classify(record, now: now) == .unreadableDeadline)
-        let distantPast = Date(timeIntervalSinceReferenceDate: -1e18)
+        let distantPast = Date(timeIntervalSinceReferenceDate: -1e300)
         #expect(PauseReading.classify(PauseRecord(pausedAt: now, pausedUntil: distantPast), now: now) == .unreadableDeadline)
     }
 
