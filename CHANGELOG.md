@@ -12,10 +12,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ### Fixed
 
+- The screen-share hide now confirms its recovery record was actually saved before turning Dock auto-hide on, instead of assuming it (#66).
+- The menu's "Paused until" now shows the date when the deadline is not today, as `status` already did (#71).
 - `dockkeeper lock` and `dockkeeper unlock` now refuse extra arguments instead of silently ignoring them, so `dockkeeper unlock --dry-run` no longer disables DockKeeper (#97).
 - Turning diagnostics on no longer deletes unrelated old files in `~/Library/Logs/DockKeeper`; only `dockkeeper.log` and its rotated copy are pruned (#95).
 - `--diagnostics` now says the bottom-Dock guard is "not released by pausing" instead of pointing at a line "below" it (#88).
 - An external `defaults write` to the bottom-Dock guard toggle now takes effect promptly in a running app, instead of being silently adopted later by an unrelated CLI edit while `--diagnostics` reported agreement (#98).
+
+### Changed
+
+- `status`, Shortcuts and `--diagnostics` now share one classification of the pause record, each keeping its own wording; CI now fails if `--diagnostics` ever formats a wall-clock date (#70).
 
 ### Documentation
 

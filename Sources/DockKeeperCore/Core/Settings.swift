@@ -288,13 +288,19 @@ public final class Settings: @unchecked Sendable {
             return try? JSONDecoder().decode(ScreenShareHideRecord.self, from: data)
         }
         set {
-            // The encode is folded into the same guard on purpose. `set(nil,
-            // forKey:)` is `removeObject`, so passing `try?` straight through
-            // would turn an encode failure into a *silent* "no record" while the
-            // caller went on to write the Dock — reconstructing the exact
-            // unrecoverable state the write-ahead ordering exists to prevent.
-            // Unreachable for a `Date`-only struct today, but ADR-013 mints this
-            // as the pattern for all future borrowed state.
+            // This setter does **not** report failure, and must not be read as
+            // if it did. A failed encode takes the else-branch, which is
+            // `removeObject` — a silent "no record", observationally identical
+            // to passing `try?` straight through (`set(nil, forKey:)` *is*
+            // `removeObject`). The encode is folded into the guard for
+            // readability, not protection (#66).
+            //
+            // Callers that must not proceed without a record therefore read it
+            // back: `ScreenShareHider.evaluate` does so before the Dock write,
+            // which is what delivers ADR-013's write-ahead guarantee. Unreachable
+            // for a finite `Date` today (`JSONEncoder` only throws on a
+            // non-finite one), but ADR-013 mints this as the pattern for all
+            // future borrowed state.
             guard let newValue, let data = try? JSONEncoder().encode(newValue) else {
                 defaults.removeObject(forKey: Keys.screenShareHideRecord)
                 return
@@ -314,22 +320,19 @@ public final class Settings: @unchecked Sendable {
     /// bump** (an optional, absent-by-default key reads compatibly in both
     /// directions).
     ///
-    /// The encode is folded into the guard for **readability, not protection**,
-    /// and the distinction was worth correcting (#47): the else-branch is
+    /// The setter does not report an encode failure: the else-branch is
     /// `removeObject`, so a failed encode clears the key and the record reads as
-    /// "not paused" — which is exactly the outcome the fold used to be described
-    /// as preventing. `defaults.set(nil, forKey:)` *is* `removeObject`, so the
-    /// folded guard and the bare `try?` it was contrasted with produce identical
-    /// state on success and on failure alike.
+    /// "not paused". The encode is folded into the guard for readability, not
+    /// protection (#47, #66); `defaults.set(nil, forKey:)` *is* `removeObject`.
     ///
     /// Clearing is the fail-safe direction **for this record and only this one**:
     /// ADR-014 makes a restart an implicit resume and
     /// `AppState.resumeStalePauseIfNeeded()` discards the key at launch anyway,
     /// so a lost pause record costs a pause that ends early. It is *not*
     /// fail-safe for `screenShareHideRecord`, whose whole purpose is to hand
-    /// back borrowed state — losing it there strands the user's Dock. That
-    /// asymmetry, and the fact that the sibling's caller writes the Dock
-    /// regardless, is filed as its own issue rather than patched here.
+    /// back borrowed state — losing it there strands the user's Dock — which is
+    /// why that record's caller reads it back before writing the Dock (ADR-013
+    /// amendment 2026-12-24, #66) and this one does not need to.
     ///
     /// Unreachable today either way: both `Date`s come from the clock, and
     /// `JSONEncoder` only throws on a non-finite one.

@@ -177,6 +177,27 @@ struct ScreenShareTerminationTests {
         #expect(dock.writes == [true, false])
     }
 
+    @Test("A hide record that does not persist cannot be followed by a hide (ADR-013, #66)")
+    func unpersistedRecordBlocksHide() {
+        let dock = FakeDock(autoHide: false)
+        let settings = makeTestSettings("ScreenShareTeardown")
+        // A non-finite `Date` is the one input `JSONEncoder` refuses, so the
+        // setter silently removes the key instead of writing it.
+        let hider = ScreenShareHider(
+            probe: { true },
+            readAutoHide: { dock.autoHide },
+            writeAutoHide: { dock.autoHide = $0; dock.writes.append($0); return true },
+            settings: settings,
+            makeRecord: { ScreenShareHideRecord(hiddenAt: Date(timeIntervalSinceReferenceDate: .infinity)) }
+        )
+
+        #expect(hider.evaluate(capturing: true) == .none)
+        #expect(settings.screenShareHideRecord == nil)
+        #expect(hider.weHidIt == false)
+        #expect(dock.writes.isEmpty)          // the Dock was never touched
+        #expect(dock.autoHide == false)
+    }
+
     @Test("Quit never touches auto-hide the user owns (ADR-011 invariant survives teardown)")
     func teardownLeavesUserAutoHideAlone() {
         let dock = FakeDock(autoHide: true)   // the user runs auto-hide themselves

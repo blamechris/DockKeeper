@@ -178,17 +178,30 @@ enum Diagnostics {
         guard let age = DisplayDuration.wholeSeconds(now.timeIntervalSince(record.pausedAt)) else {
             return "yes (timestamp unreadable — record may be corrupt)"
         }
-        guard let until = record.pausedUntil else {
+        // The verdict is shared with `status` (Core `PauseReading`, #70); only
+        // the rendering is this surface's own — relative ages, never a wall
+        // clock (DK-PRIV-001 S2, enforced by a CI grep gate on this file).
+        switch PauseReading.classify(record, now: now) {
+        case .notPaused:
+            return "no"
+        case .untimed:
             return "yes (\(age)s ago; until resumed — no timer)"
-        }
-        guard let remaining = DisplayDuration.wholeSeconds(until.timeIntervalSince(now)) else {
+        case .unreadableDeadline:
             return "yes (\(age)s ago; deadline unreadable — record may be corrupt)"
+        case .timed(let until):
+            guard let remaining = DisplayDuration.wholeSeconds(until.timeIntervalSince(now)) else {
+                return "yes (\(age)s ago; deadline unreadable — record may be corrupt)"
+            }
+            return "yes (\(age)s ago; auto-resumes in \(remaining)s)"
+        case .overdue(let until):
+            // `classify` already bounded the magnitude, so the guard is only
+            // for the type. Negating is safe: `wholeSeconds` bounds the
+            // magnitude well inside `Int`, so `-remaining` cannot overflow.
+            guard let remaining = DisplayDuration.wholeSeconds(until.timeIntervalSince(now)) else {
+                return "yes (\(age)s ago; deadline unreadable — record may be corrupt)"
+            }
+            return "yes (\(age)s ago; auto-resume overdue by \(-remaining)s)"
         }
-        // Negating is safe: `wholeSeconds` bounds the magnitude well inside
-        // `Int`, so `-remaining` cannot overflow the way `-Int.min` would.
-        return remaining > 0
-            ? "yes (\(age)s ago; auto-resumes in \(remaining)s)"
-            : "yes (\(age)s ago; auto-resume overdue by \(-remaining)s)"
     }
 
     /// Whether a screen-capture hide record is outstanding — the support answer
