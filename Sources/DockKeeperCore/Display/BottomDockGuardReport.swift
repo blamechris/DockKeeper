@@ -154,14 +154,12 @@ extension BottomDockGuard {
                 // whoever reads this.
                 base += "; \(skipped.count) not covered (blocked edge or mirrored)"
             }
-            // `Paused:` sits directly below this one, and both are new in this
-            // release, so this is the first build whose report can pair a
-            // guarding decision with an active pause. Read cold that looks self-contradictory.
+            // A report can pair a guarding decision with an active pause. Read cold that looks self-contradictory.
             // It is not: pause suspends *corrections*, and the guard is prevention
             // with nothing to resume (DK-FR-014 Known cost, #62). Qualify rather
             // than suppress — the same rule #69 applied to `status`.
             if paused {
-                base += "; unaffected by the pause below (this feature is not released by pausing)"
+                base += "; not released by pausing"
             }
             return base
         }

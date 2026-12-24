@@ -455,8 +455,9 @@ struct BottomDockGuardDiagnosticsLineTests {
         let decision = BottomDockGuard.decide(snapshot(everyBranch))
         let unpaused = BottomDockGuard.diagnosticsLine(for: decision, paused: false)
         let paused = BottomDockGuard.diagnosticsLine(for: decision, paused: true)
-        #expect(paused == unpaused
-            + "; unaffected by the pause below (this feature is not released by pausing)")
+        #expect(paused == unpaused + "; not released by pausing")
+        // #88: state the property, never the position of another line.
+        #expect(!paused.contains("below") && !paused.contains("above"))
     }
 
     /// Pause is a property of corrections, not of the decision, so it must not

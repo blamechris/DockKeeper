@@ -48,6 +48,25 @@ struct FileDiagnosticsTests {
         #expect(names == ["dockkeeper.log", "dockkeeper.log.1"], "exactly one predecessor is kept")
         try? FileManager.default.removeItem(at: dir)
     }
+
+    /// #95: enabling diagnostics prunes old files, but only the ones it wrote.
+    @Test("Pruning on enable spares unrelated old files and removes its own")
+    func pruneIsScopedToOwnFiles() throws {
+        let (_, dir) = makeSUT()
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let old = Date().addingTimeInterval(-30 * 24 * 3600)
+        let names = ["saved-for-issue.log", "notes.txt", "dockkeeper.log", "dockkeeper.log.1"]
+        for name in names {
+            let url = dir.appendingPathComponent(name)
+            FileManager.default.createFile(atPath: url.path, contents: Data("x".utf8))
+            try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: url.path)
+        }
+        let sut = FileDiagnostics(directory: dir, maxBytes: 200)
+        sut.isEnabled = true
+        let left = try FileManager.default.contentsOfDirectory(atPath: dir.path).sorted()
+        #expect(left == ["notes.txt", "saved-for-issue.log"])
+        try? FileManager.default.removeItem(at: dir)
+    }
 }
 
 @Suite("RecoveryState menu symbol")

@@ -74,12 +74,19 @@ public final class FileDiagnostics {
         try? FileManager.default.moveItem(at: fileURL, to: rotatedURL)
     }
 
+    /// Only `dockkeeper.log` and its rotated `dockkeeper.log.*` predecessors are
+    /// ours. Anything else a user or another tool left in the directory (an
+    /// older log saved to attach to an issue, say) must survive enabling (#95).
+    nonisolated static func isOwnLogFile(_ name: String) -> Bool {
+        name == "dockkeeper.log" || name.hasPrefix("dockkeeper.log.")
+    }
+
     private func pruneOldFiles() {
         guard let entries = try? FileManager.default.contentsOfDirectory(
             at: directory, includingPropertiesForKeys: [.contentModificationDateKey]
         ) else { return }
         let cutoff = Date().addingTimeInterval(-maxAge)
-        for url in entries {
+        for url in entries where Self.isOwnLogFile(url.lastPathComponent) {
             let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
             if let modified, modified < cutoff {
                 try? FileManager.default.removeItem(at: url)
