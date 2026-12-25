@@ -145,6 +145,7 @@ public final class ScreenShareHider {
     private let readAutoHide: @MainActor () -> Bool?
     private let writeAutoHide: @MainActor (Bool) -> Bool
     private let settings: Settings
+    private let makeRecord: @MainActor () -> ScreenShareHideRecord
 
     /// - Parameters:
     ///   - probe: capture-state source; defaults to the live private detector.
@@ -155,8 +156,11 @@ public final class ScreenShareHider {
     ///   - settings: where the durable hide record lives (DK-FR-013). Injected
     ///     for the same reason as the ports: a test must never write a record
     ///     into the real `com.dockkeeper.app` domain.
+    ///   - makeRecord: builds the record written ahead of a hide. Injected only
+    ///     so a test can supply one that cannot be encoded (#66); production
+    ///     always stamps the current time.
     ///
-    /// All four are injected rather than called statically (kickoff rule 8) so
+    /// All five are injected rather than called statically (kickoff rule 8) so
     /// the *side-effecting* half of this type — in particular the teardown /
     /// restore contract that DK-FR-013 depends on — is unit-testable without
     /// ever moving the real Dock. Production always passes the defaults; only
@@ -165,12 +169,14 @@ public final class ScreenShareHider {
         probe: @escaping @MainActor () -> Bool = { ScreenCapture.isCapturing() },
         readAutoHide: @escaping @MainActor () -> Bool? = { CoreDock.getAutoHideEnabled() },
         writeAutoHide: @escaping @MainActor (Bool) -> Bool = { CoreDock.setAutoHideEnabled($0) },
-        settings: Settings = .shared
+        settings: Settings = .shared,
+        makeRecord: @escaping @MainActor () -> ScreenShareHideRecord = { ScreenShareHideRecord() }
     ) {
         self.probe = probe
         self.readAutoHide = readAutoHide
         self.writeAutoHide = writeAutoHide
         self.settings = settings
+        self.makeRecord = makeRecord
     }
 
     // MARK: - Pure decision core (exhaustively unit-tested — ADR-011)
@@ -297,7 +303,15 @@ public final class ScreenShareHider {
             // Killed between the two, we leave a record with auto-hide still
             // OFF, which the next launch discards for free. The opposite order
             // leaves auto-hide ON with no record — the unrecoverable state.
-            settings.screenShareHideRecord = ScreenShareHideRecord()
+            settings.screenShareHideRecord = makeRecord()
+            // The setter cannot report failure (a failed encode silently
+            // removes the key), so the ordering only delivers its guarantee if
+            // the write is verified: read it back, and refuse to hide without
+            // it. One defaults read per capture session, not per tick (#66).
+            guard settings.screenShareHideRecord != nil else {
+                Log.dock.error("Screen-share hide skipped: the hide record did not persist")
+                return .none
+            }
             if writeAutoHide(true) {
                 weHidIt = true
                 Log.dock.info("Hid Dock for screen capture (auto-hide on)")

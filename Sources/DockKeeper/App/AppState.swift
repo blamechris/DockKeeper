@@ -509,11 +509,13 @@ final class AppState: ObservableObject {
         FileDiagnostics.shared.note("pause", "stale-record-discarded")
     }
 
-    /// Menu note while paused: "Paused" (until resumed) or "Paused until 3:45 PM".
+    /// Menu note while paused: "Paused" (until resumed), "Paused until 3:45 PM", or with a date when the deadline is not today.
     var pausedStatusText: String {
         guard isPaused else { return "" }
         guard let pausedUntil else { return "Paused" }
-        return "Paused until \(pausedUntil.formatted(date: .omitted, time: .shortened))"
+        // Core's same-day rule, so a deadline on a later day (a 24 h pause)
+        // carries its date instead of reading as later today (#71).
+        return "Paused until \(PauseReading.deadlineText(pausedUntil, now: Date()))"
     }
 
     private static func pauseLabel(for duration: TimeInterval?) -> String {
