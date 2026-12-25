@@ -9,7 +9,10 @@
 # Usage: Scripts/build-app.sh [debug|release]           (default: release)
 #   SIGNING_IDENTITY="Developer ID Application: ..."    real signing + hardened
 #                                                       runtime (release path);
-#                                                       defaults to ad-hoc "-"
+#                                                       defaults to ad-hoc "-",
+#                                                       which warns: a rebuilt
+#                                                       ad-hoc app loses its
+#                                                       Accessibility grant
 #   VERSION=1.0.0                                       overrides the bundle
 #                                                       version stamped in
 #
@@ -50,6 +53,16 @@ fi
 
 if [[ "$SIGNING_IDENTITY" == "-" ]]; then
     echo "==> Ad-hoc code-signing (set SIGNING_IDENTITY for a release build)"
+    {
+        echo "==> WARNING: ad-hoc signed build — every rebuild is a NEW code identity."
+        echo "    The Accessibility grant will not survive this rebuild. System Settings"
+        echo "    will still show a DockKeeper row switched ON (it belongs to the previous"
+        echo "    build) while AXIsProcessTrusted() returns false, so the bottom-Dock guard"
+        echo "    (DK-FR-014) and window restore (ADR-010) will wait for permission and never"
+        echo "    arm. To test either, build with a stable identity:"
+        echo "      SIGNING_IDENTITY=\"Developer ID Application: …\" Scripts/run-app.sh"
+        echo "    (docs/test-strategy.md §3d; issue #81)"
+    } >&2
     codesign --force --sign - \
         --entitlements "$ROOT/Resources/DockKeeper.entitlements" \
         --identifier "$BUNDLE_ID" \

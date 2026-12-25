@@ -406,8 +406,8 @@ Then they are ignored (shouldProcess gates on Paused)        [CONFIRMED gate]
 And the Dock may be moved freely via normal macOS
   — except a bottom Dock on a display guarded by DK-FR-014,
     which stays held: pause suspends corrections, and prevention
-    has no correction to resume. See DK-FR-014 "not released
-    while paused".
+    has no correction to resume. See DK-FR-014 "The guard is not
+    released while DockKeeper is paused".
 
 S3 — Timed pause auto-resumes and re-enforces
 Given the user paused for 15 minutes or 1 hour
@@ -914,20 +914,32 @@ Then only its y is pulled back; x is untouched                 [CONFIRMED — un
 
 S9 — The guard dies with the process
 Given DockKeeper is killed, crashes, or the user logs out
-Then the tap stops filtering and the pointer moves normally    [INFERRED (strong) —
-                                                                an event tap is
+Then the tap stops filtering and the pointer moves normally    [kill -9 CONFIRMED
+                                                                on-device 2026-09-04
+                                                                — pointer free within
+                                                                a second; logout
+                                                                stays INFERRED;
+                                                                test-strategy §3d row
+                                                                8 / §3b row 10. An
+                                                                event tap is
                                                                 process-owned, so no
                                                                 launch repair is
                                                                 needed, unlike
-                                                                DK-FR-013; argued,
-                                                                not yet demonstrated
-                                                                by a kill -9 run]
+                                                                DK-FR-013]
 
 S10 — A disabled tap is re-armed, not silently dropped
 Given macOS disables the tap for slowness or user input
 Then DockKeeper re-enables it and counts the event             [INFERRED — the app
                                                                 target has no
                                                                 automated coverage]
+
+S13 — DockKeeper being off is named as its own reason
+Given DockKeeper is disabled, whatever the guard toggle reads
+Then the guard stays idle with its own reason                  [CONFIRMED — unit test]
+    ("off — DockKeeper is disabled" in --diagnostics, and
+    "Inactive while DockKeeper is turned off." under the toggle)
+Because a blank caption, or one naming the feature toggle the
+    user had not touched, points support at the wrong switch
 ```
 
 **Failure behavior.** Every unmet precondition is a silent no-op with a stated reason in `--diagnostics` and under the Preferences toggle. A refused `CGEventTapCreate`, a revoked grant, or a system-disabled tap all end with normal pointer movement — the feature fails open, never closed, because a closed failure is a trapped cursor.
@@ -935,6 +947,8 @@ Then DockKeeper re-enables it and counts the event             [INFERRED — the
 **Known cost.** A guarded display's own Dock summon becomes unreachable while the guard is active. That is the feature working as specified — CONFIRMED with a control (§3d row 1, session 3). **Bottom hot corners are no longer claimed as part of the cost.** This paragraph and the Preferences text used to say they become unreachable too; that is FALSIFIED on device (2026-09-04, [session 6](hardware-matrix-results.md)): the pointer is correctly clamped to `clampY = −3`, but macOS's hot-corner trigger region is taller than the 3 pt guard band, so a bottom hot corner **still fires** while the guard is active. Corrected by [#99](https://github.com/blamechris/DockKeeper/issues/99): the Preferences text no longer names the hot corners at all, rather than claiming they keep working, because that was measured on one corner of one rig. On a display guarded over only part of its bottom edge ([ADR-015](decision-log.md#adr-015-hold-a-bottom-dock-by-blocking-the-summon-never-by-relocating-it) amendment 2026-09-03), the cost is confined to the guarded spans: the shared strip keeps its hot corner and can still summon the Dock, which is the same reason it is left open — it is the route between the two screens.
 
 **The guard is not released while DockKeeper is paused**, and that is deliberate rather than an oversight: pause suspends *corrections*, and this feature has no correction to re-enforce afterwards — releasing it would be the one pause in the product that resume cannot undo, because relocation is impossible (ADR-015). DK-FR-009 S2's "the Dock may be moved freely" therefore does not hold for a bottom Dock on a guarded display while this feature is on. Precedent: DK-FR-011 likewise keeps mutating the Dock while paused.
+
+**User-visible behavior.** Two surfaces. `--diagnostics` states the *reason* whenever the guard is not holding anything. Under the Preferences toggle a fixed description states the mechanism, and a live caption says what the guard is doing right now: `Active — holding the bottom edge on N other display(s).` (with a sentence for displays only partly covered and for displays not covered at all), `Waiting for Accessibility permission — …`, `Inactive while DockKeeper is turned off.`, or a specific reason for an arrangement it declines (every bottom edge covered, or mirrored displays). The caption is empty only when the feature toggle itself is off (the reason is then stated by `--diagnostics` only). `dockkeeper --diagnostics` prints one `Bottom guard:` line: `guarding N display(s) over M span(s)`, plus `; K partly covered` and `; K not covered` qualifiers where they apply, or the idle reason (for example `off — DockKeeper is disabled`); while DockKeeper is paused it appends `; not released by pausing`, because pause suspends corrections and the guard has none to resume. (The wording lives in `BottomDockGuard.caption(for:)` and `diagnosticsLine(for:paused:)`; those are the source if this paragraph drifts.)
 
 **Testability.** The decision, the geometry gate, the free-span sweep and the clamp are pure and unit-tested (`BottomDockGuardTests`, **65 cases across six suites**), including the safety property asserted directly as an invariant over whole arrangements — *no emitted band ever overlaps a display flush beneath it* — and a differential test holding the interval arithmetic to a predicate that has no intervals in it. **Mutation coverage is stated as the exact edit so each number is reproducible, and it lives in [ADR-015's Evidence section](decision-log.md#adr-015-hold-a-bottom-dock-by-blocking-the-summon-never-by-relocating-it) only.** It was duplicated here until 2026-09-03; #83 changed two of the six figures, and a table maintained in two places is a table that goes stale in one of them — the same defect class as #72's false claims and the CLAUDE.md rule against a second derivation. The `CGEventTap` adapter is **not** unit-tested — the app target has no coverage — but its end-to-end behavior against a real pointer is **CONFIRMED on-device with a control** (2026-09-02, [hardware matrix session 3](hardware-matrix-results.md)): with the tap armed a real pointer could not summon the Dock to the guarded display, and with the tap released the same push summoned it. Tap state was read from the unified log on both runs rather than assumed, because `--diagnostics` cannot observe a live tap ([#77](https://github.com/blamechris/DockKeeper/issues/77), [#78](https://github.com/blamechris/DockKeeper/issues/78)).
 

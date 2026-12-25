@@ -2,6 +2,11 @@
 #
 # Build DockKeeper.app and launch it.
 # Usage: Scripts/run-app.sh [debug|release]   (default: debug for a fast loop)
+#   SIGNING_IDENTITY="Developer ID Application: ..." Scripts/run-app.sh
+#       Needed to exercise anything Accessibility-gated (bottom-Dock guard,
+#       window restore): the default ad-hoc build is a new code identity every
+#       time, so its Accessibility grant does not survive the rebuild. This
+#       script inherits build-app.sh's default and its warning (#81).
 #
 # The quit step is not hygiene — it is the fix for the defect this script had.
 # LaunchServices keys its already-running check on the bundle's INODE identity,
@@ -97,3 +102,7 @@ quit_dist_instances
 "$ROOT/Scripts/build-app.sh" "$CONFIG"
 warn_about_other_instances
 open "$APP"
+if [[ "${SIGNING_IDENTITY:--}" == "-" ]]; then
+    echo "==> Reminder: ad-hoc build — Accessibility-gated features will report" >&2
+    echo "    \"Waiting for Accessibility permission\" even if Settings shows DockKeeper on." >&2
+fi
