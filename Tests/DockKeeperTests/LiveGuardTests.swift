@@ -410,6 +410,70 @@ struct LiveGuardReportTests {
         ))
     }
 
+    @Test("A guard that stopped itself after repeated timeouts is reported, with its totals")
+    func stoppedAfterTimeouts() {
+        let stop = LiveGuardRecord.TapStopRecord(
+            stoppedAt: anchor.addingTimeInterval(-20), clampCount: 412, reenableCount: 4
+        )
+        let stopped = LiveGuardRecord(
+            writer: identity(), appVersion: "0.9.5", bundlePath: nil,
+            observedAt: anchor, stateChangedAt: anchor, held: held(), accessibilityTrusted: true,
+            decision: LiveGuardRecord.DecisionRecord(
+                .guarding(zones: [zone(7)], skipped: [], partiallyGuarded: [])
+            ),
+            tap: nil, tapStop: stop
+        )
+        let rendered = lines(.live(stopped))
+        #expect(rendered.contains(
+            "Tap:           STOPPED 20s ago after repeated macOS timeouts — not re-arming;"
+                + " 412 clamp(s), 4 re-enable(s) before it stopped"
+        ))
+        #expect(stopped.selfContradictions
+            == ["the guard stopped itself after repeated tap timeouts, so nothing is being filtered"])
+        let derived = LiveGuardReport.DerivedObservation(
+            accessibilityTrusted: true, decision: .guarding(zones: [zone(7)], skipped: [], partiallyGuarded: [])
+        )
+        // Today a self-stop is loud: a self-contradiction, so the gate reports it as diverging.
+        #expect(LiveGuardReport.status(for: .live(stopped), onDisk: disk()) == .liveButDiverging)
+        #expect(LiveGuardReport.diagnosticsLine(for: .live(stopped), onDisk: disk(), derived: derived, now: anchor)
+            == "**DIVERGES** — pid 4242: the guard stopped itself after repeated tap timeouts, so nothing is"
+            + " being filtered; the rows above are re-derived and the running app's values are what act"
+            + " (read 0s ago); stopped after timeouts, 412 clamp(s), 4 re-arm(s)")
+    }
+
+    @Test("The live row carries the armed tap's counters, and omits them when nothing is armed")
+    func liveRowCounters() {
+        let derived = LiveGuardReport.DerivedObservation(
+            accessibilityTrusted: true, decision: .idle(.featureDisabled)
+        )
+        let armed = record(observedAt: anchor, tap: vitals(clamps: 412, reenables: 0))
+        #expect(LiveGuardReport.diagnosticsLine(for: .live(armed), onDisk: disk(), derived: derived, now: anchor)
+            .hasSuffix("; 412 clamp(s), 0 re-arm(s)"))
+        let none = record(observedAt: anchor, tap: nil)
+        #expect(!LiveGuardReport.diagnosticsLine(for: .live(none), onDisk: disk(), derived: derived, now: anchor)
+            .contains("clamp(s)"))
+    }
+
+    @Test("A stop record round-trips and an older record without it still decodes")
+    func stopRecordWire() throws {
+        let stop = LiveGuardRecord.TapStopRecord(stoppedAt: anchor, clampCount: 1, reenableCount: 4)
+        let with = LiveGuardRecord(
+            writer: identity(), appVersion: nil, bundlePath: nil, observedAt: anchor, stateChangedAt: anchor,
+            held: held(), accessibilityTrusted: true, decision: .init(.idle(.featureDisabled)),
+            tap: nil, tapStop: stop
+        )
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let data = try encoder.encode(with)
+        #expect(try decoder.decode(LiveGuardRecord.self, from: data) == with)
+        var object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        object.removeValue(forKey: "tapStop")
+        let old = try JSONSerialization.data(withJSONObject: object)
+        #expect(try decoder.decode(LiveGuardRecord.self, from: old).tapStop == nil)
+    }
+
     @Test("A surviving record whose writer is gone is reported as a kill, not merely as stale")
     func writerGoneIsACrashSignal() {
         // A clean quit retracts the record, so finding one is positive evidence

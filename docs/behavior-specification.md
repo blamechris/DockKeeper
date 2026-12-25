@@ -928,7 +928,17 @@ Given macOS disables the tap for slowness or user input
 Then DockKeeper re-enables it and counts the event             [INFERRED — the app
                                                                 target has no
                                                                 automated coverage]
+
+S10a — Repeated timeouts stop the guard instead of re-arming forever
+Given macOS disables the tap for slowness 5 times within 60 s
+Then DockKeeper releases the tap and does not re-arm it         [PROPOSED threshold;
+     until the guard is turned off and on                        the window is unit-
+And the Preferences caption says it stopped, never "Active"      tested, the adapter
+And --diagnostics reports STOPPED with the clamp and re-arm      is not]
+     totals
 ```
+
+**Caption follows the tap.** The Preferences caption says "Active — holding" only while the tap is armed and macOS has it enabled; a tap that could not be created, was disabled by the system, or stopped itself is described as such (#105).
 
 **Failure behavior.** Every unmet precondition is a silent no-op with a stated reason in `--diagnostics` and under the Preferences toggle. A refused `CGEventTapCreate`, a revoked grant, or a system-disabled tap all end with normal pointer movement — the feature fails open, never closed, because a closed failure is a trapped cursor.
 

@@ -44,6 +44,12 @@ import Foundation
 /// there is anything that counts.
 extension BottomDockGuard {
 
+    /// The bottom-Dock toggle's label in Preferences.
+    public static let toggleLabel = "Keep a bottom Dock on my preferred display"
+
+    /// The Accessibility button under the toggle.
+    public static let accessibilityButtonLabel = "Open Accessibility Settings"
+
     /// The fixed description under the bottom-Dock toggle in Preferences.
     ///
     /// It states the mechanism, not an outcome. It used to add "While this is
@@ -54,6 +60,13 @@ extension BottomDockGuard {
     /// rather than reversed: "they keep working" rests on one corner of one
     /// rig. The cost that *is* confirmed — the Dock can't be summoned on those
     /// displays — is the sentence before it.
+    /// DECISION (#89): the arrangement sentence stays **static**. It is a general
+    /// explanation of the policy, shown whether or not any display currently
+    /// overhangs another; the live caption below it already states the
+    /// arrangement-specific outcome ("N of them only partly ..."), so deriving
+    /// the sentence from the decision would duplicate that caption. Living here
+    /// beside `caption(for:tap:)`, a policy change that touches one is read next
+    /// to the other, and `toggleDescription` is pinned by a literal test.
     public static let toggleDescription =
         "Off by default. With \u{201C}Displays have separate Spaces\u{201D} on, macOS gives a "
         + "bottom Dock to whichever display you push the pointer to. DockKeeper holds the pointer "
@@ -67,8 +80,26 @@ extension BottomDockGuard {
     /// guard is doing *right now* — the toggle can be on while every
     /// precondition is unmet, and silence there is what makes a feature feel
     /// broken (the same reasoning as ADR-010's "waiting for permission").
-    public static func caption(for decision: Decision) -> String {
+    ///
+    /// `tap` is the tap's observed state, not the plan: "Active — holding" is
+    /// claimed only when the tap is armed and macOS has it filtering (#105).
+    /// Deliberately without a default — a default of "armed" is the bug.
+    public static func caption(for decision: Decision, tap: TapState) -> String {
         switch decision {
+        case .guarding where !tap.isHolding:
+            switch tap {
+            case .stoppedAfterTimeouts:
+                return "Stopped — macOS repeatedly disabled the pointer guard for responding too "
+                    + "slowly, so DockKeeper switched it off rather than stall your pointer. "
+                    + "Turn this setting off and on to try again."
+            case .couldNotArm:
+                return "Not holding — DockKeeper could not start the pointer guard. Check that "
+                    + "Accessibility permission is granted; it will retry."
+            case .armed(filtering: false):
+                return "Not holding right now — macOS has paused the pointer guard."
+            default:
+                return "Not holding — the pointer guard is not running yet."
+            }
         case .guarding(let zones, let skipped, let partial):
             // Distinct displays, not `zones.count`: an overhanging display
             // contributes one zone per free span (#83), and "holding the bottom
@@ -178,5 +209,14 @@ extension BottomDockGuard {
         let spanCount = zones.count
         let displayCount = Set(zones.map(\.displayID)).count
         return "Bottom-Dock guard: armed over \(spanCount) span(s) on \(displayCount) display(s)"
+    }
+
+    /// The line to log when a guarding decision arrives while a tap is already
+    /// armed (#87): the armed line for `incoming`, or `nil` when the zones are
+    /// identical to those held, so the idempotence `apply` guarantees stays
+    /// silent. It takes the zones being installed and nothing else, so the line
+    /// can only ever describe what the tap is about to hold.
+    public static func rearmedLogLine(held: [ClampZone], incoming: [ClampZone]) -> String? {
+        held == incoming ? nil : armedLogLine(zones: incoming)
     }
 }

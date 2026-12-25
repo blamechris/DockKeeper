@@ -6,7 +6,7 @@ import Testing
 
 // What the guard tells the user ---------------------------------------------
 //
-// Coverage for `BottomDockGuard.caption(for:)`, `diagnosticsLine(for:paused:)`
+// Coverage for `BottomDockGuard.caption(for:tap:)`, `diagnosticsLine(for:paused:)`
 // and `armedLogLine(zones:)` — the three strings that make claims about the
 // user's desk (#84). They were unreachable from any test while they lived in
 // the app target, which is how #83 was able to change all three at once in the
@@ -191,7 +191,7 @@ struct BottomDockGuardCaptionTests {
     /// being looked at.
     @Test("Every branch at once, as the user reads it")
     func everyBranchCaption() {
-        let caption = BottomDockGuard.caption(for: BottomDockGuard.decide(snapshot(everyBranch)))
+        let caption = BottomDockGuard.caption(for: BottomDockGuard.decide(snapshot(everyBranch)), tap: .armed(filtering: true))
         #expect(caption == """
             Active — holding the bottom edge on 3 other display(s). \
             1 of them only partly: the stretches that sit directly above your other screens \
@@ -213,7 +213,7 @@ struct BottomDockGuardCaptionTests {
             snapshot([display(1, laptop, main: true), display(2, dellAbove)])
         )
         #expect(zoneCount(decision) == 2)          // two spans...
-        let caption = BottomDockGuard.caption(for: decision)
+        let caption = BottomDockGuard.caption(for: decision, tap: .armed(filtering: true))
         #expect(caption.hasPrefix("Active — holding the bottom edge on 1 other display(s)."))
         #expect(!caption.contains("on 2 other display(s)"))
     }
@@ -226,7 +226,7 @@ struct BottomDockGuardCaptionTests {
         let decision = BottomDockGuard.decide(
             snapshot([display(1, laptop, main: true), display(2, freeStanding)])
         )
-        #expect(BottomDockGuard.caption(for: decision)
+        #expect(BottomDockGuard.caption(for: decision, tap: .armed(filtering: true))
             == "Active — holding the bottom edge on 1 other display(s).")
     }
 
@@ -238,7 +238,7 @@ struct BottomDockGuardCaptionTests {
     func branchesAreIndependent() {
         let partialOnly = BottomDockGuard.caption(for: BottomDockGuard.decide(
             snapshot([display(1, laptop, main: true), display(2, dellAbove)])
-        ))
+        ), tap: .armed(filtering: true))
         #expect(partialOnly.contains("only partly"))
         #expect(!partialOnly.contains("not covered at all"))
 
@@ -247,7 +247,7 @@ struct BottomDockGuardCaptionTests {
                 display(1, laptop, main: true),
                 display(2, freeStanding), display(3, coveredAbove),
             ])
-        ))
+        ), tap: .armed(filtering: true))
         #expect(skippedOnly.contains("not covered at all"))
         #expect(!skippedOnly.contains("only partly"))
     }
@@ -263,7 +263,7 @@ struct BottomDockGuardCaptionTests {
             display(3, laptop),          // identical bounds to the preferred: a mirror
         ]))
         #expect(skippedIDs(decision) == [3])
-        let caption = BottomDockGuard.caption(for: decision)
+        let caption = BottomDockGuard.caption(for: decision, tap: .armed(filtering: true))
         #expect(caption.contains("on 1 other display(s)"))
         #expect(caption.contains("1 of them only partly"))
         #expect(caption.contains("1 display(s) are not covered at all"))
@@ -277,10 +277,10 @@ struct BottomDockGuardCaptionTests {
     func idleCaptionsAreDistinct() {
         var captions: [String] = []
         for reason in allIdleReasons {
-            captions.append(BottomDockGuard.caption(for: .idle(reason)))
+            captions.append(BottomDockGuard.caption(for: .idle(reason), tap: .armed(filtering: true)))
         }
         #expect(captions.filter(\.isEmpty).count == 1)
-        #expect(BottomDockGuard.caption(for: .idle(.featureDisabled)).isEmpty)
+        #expect(BottomDockGuard.caption(for: .idle(.featureDisabled), tap: .armed(filtering: true)).isEmpty)
         let speaking = captions.filter { !$0.isEmpty }
         #expect(speaking.count == allIdleReasons.count - 1)
         #expect(Set(speaking).count == speaking.count, "two idle reasons share a caption")
@@ -350,7 +350,7 @@ struct BottomDockGuardCaptionTests {
         ]
         #expect(expected.count == allIdleReasons.count)
         for (reason, want) in expected {
-            #expect(BottomDockGuard.caption(for: .idle(reason)) == want, "\(reason)")
+            #expect(BottomDockGuard.caption(for: .idle(reason), tap: .armed(filtering: true)) == want, "\(reason)")
         }
     }
 
@@ -361,7 +361,7 @@ struct BottomDockGuardCaptionTests {
     @Test("The generic fallback strips the reason's own state word")
     func fallbackStripsIdlePrefix() {
         for reason in allIdleReasons {
-            let caption = BottomDockGuard.caption(for: .idle(reason))
+            let caption = BottomDockGuard.caption(for: .idle(reason), tap: .armed(filtering: true))
             #expect(!caption.lowercased().contains("idle"), "\(reason): \(caption)")
         }
     }
@@ -372,8 +372,8 @@ struct BottomDockGuardCaptionTests {
     /// pointer would be trapped, which is not why the guard stood down.
     @Test("Mirrored and nothing-to-guard do not share wording")
     func arrangementReasonsAreSpecific() {
-        let nothing = BottomDockGuard.caption(for: .idle(.nothingToGuard(blockedDisplayIDs: [2])))
-        let mirrored = BottomDockGuard.caption(for: .idle(.mirrorsPreferredDisplay))
+        let nothing = BottomDockGuard.caption(for: .idle(.nothingToGuard(blockedDisplayIDs: [2])), tap: .armed(filtering: true))
+        let mirrored = BottomDockGuard.caption(for: .idle(.mirrorsPreferredDisplay), tap: .armed(filtering: true))
         #expect(nothing.contains("trap your cursor"))
         #expect(mirrored.contains("mirrored"))
         #expect(!mirrored.contains("trap your cursor"))
@@ -544,4 +544,162 @@ private func skippedIDs(_ decision: BottomDockGuard.Decision) -> [CGDirectDispla
 private func partialIDs(_ decision: BottomDockGuard.Decision) -> [CGDirectDisplayID] {
     guard case .guarding(_, _, let p) = decision else { return [] }
     return p
+}
+
+// The caption follows the tap, not the plan (#105) --------------------------
+
+@Suite("BottomDockGuard caption follows the tap state")
+struct BottomDockGuardTapCaptionTests {
+
+    private var guarding: BottomDockGuard.Decision {
+        BottomDockGuard.decide(snapshot([display(1, laptop, main: true), display(2, freeStanding)]))
+    }
+
+    private let notHolding: [BottomDockGuard.TapState] = [
+        .released, .couldNotArm, .armed(filtering: false), .stoppedAfterTimeouts,
+    ]
+
+    @Test("Active and holding are claimed only for an armed, filtering tap")
+    func activeOnlyWhenHolding() {
+        let holding = BottomDockGuard.caption(for: guarding, tap: .armed(filtering: true))
+        #expect(holding == "Active — holding the bottom edge on 1 other display(s).")
+        for state in notHolding {
+            let caption = BottomDockGuard.caption(for: guarding, tap: state)
+            #expect(!caption.contains("Active"), "\(state)")
+            #expect(!caption.localizedCaseInsensitiveContains("holding the bottom edge"), "\(state)")
+        }
+    }
+
+    @Test("Every non-holding state has its own sentence")
+    func distinctSentences() {
+        let captions = notHolding.map { BottomDockGuard.caption(for: guarding, tap: $0) }
+        #expect(Set(captions).count == notHolding.count)
+        #expect(BottomDockGuard.caption(for: guarding, tap: .stoppedAfterTimeouts).hasPrefix("Stopped"))
+        #expect(BottomDockGuard.caption(for: guarding, tap: .couldNotArm).contains("Accessibility"))
+    }
+
+    @Test("An idle decision ignores the tap state")
+    func idleIgnoresTap() {
+        for state in notHolding + [.armed(filtering: true)] {
+            #expect(BottomDockGuard.caption(for: .idle(.featureDisabled), tap: state).isEmpty)
+            #expect(BottomDockGuard.caption(for: .idle(.appDisabled), tap: state)
+                == "Inactive while DockKeeper is turned off.")
+        }
+    }
+
+    @Test("isHolding is true for exactly one state")
+    func isHolding() {
+        #expect(BottomDockGuard.TapState.armed(filtering: true).isHolding)
+        for state in notHolding { #expect(!state.isHolding, "\(state)") }
+    }
+}
+
+// The re-enable bound (#61) -------------------------------------------------
+
+@Suite("BottomDockGuard timeout window")
+struct BottomDockGuardTimeoutWindowTests {
+
+    private let t0 = Date(timeIntervalSince1970: 1_000_000)
+
+    @Test("The fifth timeout inside the window stops; the first four re-enable")
+    func stopsOnFifth() {
+        var window = BottomDockGuard.TimeoutWindow()
+        for i in 0..<4 {
+            #expect(window.recordTimeout(at: t0.addingTimeInterval(Double(i) * 10)) == .reenable)
+        }
+        #expect(window.recordTimeout(at: t0.addingTimeInterval(40)) == .stop)
+    }
+
+    @Test("Timeouts spread over more than the window never stop")
+    func spreadOutNeverStops() {
+        var window = BottomDockGuard.TimeoutWindow()
+        for i in 0..<50 {
+            #expect(window.recordTimeout(at: t0.addingTimeInterval(Double(i) * 20)) == .reenable)
+        }
+    }
+
+    @Test("The window slides: an old timeout stops counting after 60 seconds")
+    func slides() {
+        var window = BottomDockGuard.TimeoutWindow()
+        for i in 0..<4 { _ = window.recordTimeout(at: t0.addingTimeInterval(Double(i))) }
+        // Four timeouts at t0...t0+3, then a fifth at t0+70: all four earlier ones
+        // are older than 60 s by then, so the window holds one and only re-enables.
+        #expect(window.recordTimeout(at: t0.addingTimeInterval(70)) == .reenable)
+    }
+
+    @Test("The limit and the window are the documented 5 in 60 s")
+    func constants() {
+        #expect(BottomDockGuard.TimeoutWindow.limit == 5)
+        #expect(BottomDockGuard.TimeoutWindow.window == 60)
+    }
+
+    @Test("Reset forgets earlier timeouts")
+    func reset() {
+        var window = BottomDockGuard.TimeoutWindow()
+        for i in 0..<4 { _ = window.recordTimeout(at: t0.addingTimeInterval(Double(i))) }
+        window.reset()
+        #expect(window.recordTimeout(at: t0.addingTimeInterval(5)) == .reenable)
+    }
+}
+
+// Armed line on every zone change (#87) and the fixed strings ----------------
+
+@Suite("BottomDockGuard lifecycle and static text")
+struct BottomDockGuardLifecycleTextTests {
+
+    private func zones(_ decision: BottomDockGuard.Decision) -> [BottomDockGuard.ClampZone] {
+        guard case .guarding(let z, _, _) = decision else { return [] }
+        return z
+    }
+
+    @Test("Identical zones stay silent")
+    func identicalSilent() {
+        let z = zones(BottomDockGuard.decide(snapshot([display(1, laptop, main: true), display(2, dellAbove)])))
+        #expect(BottomDockGuard.rearmedLogLine(held: z, incoming: z) == nil)
+    }
+
+    @Test("Different zones log a line describing the incoming zones, not the held ones")
+    func changedLogsIncoming() {
+        let held = zones(BottomDockGuard.decide(snapshot([display(1, laptop, main: true), display(2, dellAbove)])))
+        let incoming = zones(BottomDockGuard.decide(snapshot([
+            display(1, laptop, main: true), display(2, dellAbove), display(3, freeStanding),
+        ])))
+        #expect(held.count == 2 && incoming.count == 3)
+        #expect(BottomDockGuard.rearmedLogLine(held: held, incoming: incoming)
+            == "Bottom-Dock guard: armed over 3 span(s) on 2 display(s)")
+        #expect(BottomDockGuard.rearmedLogLine(held: incoming, incoming: held)
+            == "Bottom-Dock guard: armed over 2 span(s) on 1 display(s)")
+    }
+
+    @Test("The lifecycle strings are pinned")
+    func lifecyclePinned() {
+        #expect(BottomDockGuard.Lifecycle.notStartingNoAccessibility
+            == "Bottom-Dock guard: not starting, Accessibility not granted")
+        #expect(BottomDockGuard.Lifecycle.createFailed
+            == "Bottom-Dock guard: CGEventTapCreate returned nil; guard inactive")
+        #expect(BottomDockGuard.Lifecycle.released == "Bottom-Dock guard: released")
+        #expect(BottomDockGuard.Lifecycle.reenabled(after: "tapDisabledByTimeout")
+            == "Bottom-Dock guard: tap re-enabled after tapDisabledByTimeout")
+        #expect(BottomDockGuard.Lifecycle.stoppedAfterTimeouts(clamps: 412, reenables: 4)
+            == "Bottom-Dock guard: stopped after 5 timeouts within 60s (412 clamp(s), 4 re-enable(s)); "
+            + "will not re-arm until the guard is turned off and on")
+    }
+
+    @Test("The toggle label and Accessibility button are pinned")
+    func labelsPinned() {
+        #expect(BottomDockGuard.toggleLabel == "Keep a bottom Dock on my preferred display")
+        #expect(BottomDockGuard.accessibilityButtonLabel == "Open Accessibility Settings")
+    }
+
+    @Test("The help paragraph is pinned, including its arrangement sentence")
+    func helpParagraphPinned() {
+        #expect(BottomDockGuard.toggleDescription
+            == "Off by default. With \u{201C}Displays have separate Spaces\u{201D} on, macOS gives a "
+            + "bottom Dock to whichever display you push the pointer to. DockKeeper holds the pointer "
+            + "a few points clear of the bottom edge on your other displays, so the gesture that "
+            + "summons it there is not completed — it does not move the Dock back, which macOS does "
+            + "not allow. Where one display sits directly above another, the overlapping strip is "
+            + "left unguarded — that is the route your pointer takes between them — so the Dock can "
+            + "still be summoned there.")
+    }
 }
